@@ -602,7 +602,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                 } @else {
                   <ul class="space-y-2.5">
                     @for (enc of torneoConfig().encuentros; track enc.id; let idx = $index) {
-                      <li class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+                      <li [class]="claseTarjetaFixture(enc.grupo)">
                         <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
                           <div class="flex items-center gap-1.5">
                             <span class="font-mono text-slate-500">#{{ idx + 1 }}</span>
@@ -633,7 +633,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                           </div>
                           <div class="flex items-center gap-1.5">
                             @if (enc.grupo) {
-                              <span class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                              <span [class]="claseBadgeGrupo(enc.grupo)">
                                 Grupo {{ enc.grupo }}
                               </span>
                             }
@@ -2208,6 +2208,38 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       this.errorMsg.set(msg);
     } finally {
       this.accionCargando.set(false);
+    }
+  }
+
+  claseTarjetaFixture(grupo?: string): string {
+    const base = 'rounded-xl border border-slate-800 bg-slate-950/80 p-3';
+    switch (grupo) {
+      case 'A':
+        return `${base} border-l-4 border-l-red-500`;
+      case 'B':
+        return `${base} border-l-4 border-l-sky-500`;
+      case 'C':
+        return `${base} border-l-4 border-l-amber-500`;
+      case 'D':
+        return `${base} border-l-4 border-l-purple-500`;
+      default:
+        return base;
+    }
+  }
+
+  claseBadgeGrupo(grupo?: string): string {
+    const base = 'rounded px-1.5 py-0.5 text-[10px] font-bold';
+    switch (grupo) {
+      case 'A':
+        return `${base} bg-red-500/20 text-red-300 ring-1 ring-red-500/40`;
+      case 'B':
+        return `${base} bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40`;
+      case 'C':
+        return `${base} bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40`;
+      case 'D':
+        return `${base} bg-purple-500/20 text-purple-300 ring-1 ring-purple-500/40`;
+      default:
+        return `${base} bg-slate-800 text-slate-300`;
     }
   }
 
