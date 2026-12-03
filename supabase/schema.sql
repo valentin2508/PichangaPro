@@ -24,7 +24,7 @@ create table if not exists public.jugadores (
   nombre text not null,
   nivel integer not null check (nivel between 1 and 5),
   es_arquero boolean not null default false,
-  equipo text check (equipo in ('A', 'B')),
+  equipo text,
   pagado boolean not null default false,
   created_at timestamptz not null default now()
 );

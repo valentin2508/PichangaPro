@@ -30,7 +30,7 @@ export interface Jugador {
   nombre: string;
   nivel: number;
   es_arquero: boolean;
-  equipo?: 'A' | 'B' | null;
+  equipo?: string | null;
   pagado: boolean;
   created_at: string;
 }
@@ -166,7 +166,7 @@ export class SupabaseService {
     }
   }
 
-  async actualizarEquipos(asignaciones: { id: string; equipo: 'A' | 'B' | null }[]): Promise<void> {
+  async actualizarEquipos(asignaciones: { id: string; equipo: string | null }[]): Promise<void> {
     await Promise.all(
       asignaciones.map(async ({ id, equipo }) => {
         const { error } = await this.supabase.from('jugadores').update({ equipo }).eq('id', id);

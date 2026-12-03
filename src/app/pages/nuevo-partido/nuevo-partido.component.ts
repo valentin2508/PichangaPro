@@ -81,7 +81,7 @@ import { PartidoReciente, SupabaseService } from '../../services/supabase.servic
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label for="cupo" class="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400">
-                Cupo máximo
+                Formato base (2 equipos)
               </label>
               <input
                 id="cupo"
@@ -94,6 +94,9 @@ import { PartidoReciente, SupabaseService } from '../../services/supabase.servic
                 (ngModelChange)="cupoMaximo.set(+$event)"
                 class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
+              <p class="mt-1 text-[11px] leading-tight text-slate-500">
+                Ej. 12 = 6 vs 6 (equipos de 6). Si se anotan más, se arman Equipo C, D...
+              </p>
             </div>
 
             <div>
