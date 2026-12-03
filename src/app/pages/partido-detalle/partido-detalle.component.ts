@@ -1732,26 +1732,15 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
     if (partidosGrupo.length === 0) return encuentros;
 
-    const gruposCompletos = partidosGrupo.every((e) => !!e.ganador);
-    if (!gruposCompletos) {
-      return partidosGrupo;
-    }
-
-    if (!editadoEnGrupo && partidosElim.length > 0) {
-      const elimActualizados = this.procesarProgresionEliminatorias(partidosElim, rondaEditada);
-      return [...partidosGrupo, ...elimActualizados];
-    }
-
     const clasificadosPorGrupo = cfg.clasificadosPorGrupo ?? 1;
     const grupos = this.gruposDisponibles();
-    const porGrupo: string[][] = [];
     const nuevosDesempates: Encuentro[] = [];
 
     for (const g of grupos) {
       const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
-      if (delGrupo.length === 0) continue;
-      const tabla = this.calcularTablaDeLista(delGrupo);
+      if (delGrupo.length === 0 || !delGrupo.every((e) => !!e.ganador)) continue;
 
+      const tabla = this.calcularTablaDeLista(delGrupo);
       if (tabla.length > clasificadosPorGrupo) {
         const corte = tabla[clasificadosPorGrupo - 1];
         const siguiente = tabla[clasificadosPorGrupo];
@@ -1781,20 +1770,29 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
           }
         }
       }
-
-      const top = tabla.slice(0, clasificadosPorGrupo).map((t) => t.equipo);
-      if (top.length > 0) porGrupo.push(top);
     }
 
     if (nuevosDesempates.length > 0) {
       return [...partidosGrupo, ...nuevosDesempates];
     }
 
-    const hayDesempatePendiente = partidosGrupo.some(
-      (e) => e.etapa === 'Desempate' && !e.ganador
-    );
-    if (hayDesempatePendiente) {
+    const gruposCompletos = partidosGrupo.every((e) => !!e.ganador);
+    if (!gruposCompletos) {
       return partidosGrupo;
+    }
+
+    if (!editadoEnGrupo && partidosElim.length > 0) {
+      const elimActualizados = this.procesarProgresionEliminatorias(partidosElim, rondaEditada);
+      return [...partidosGrupo, ...elimActualizados];
+    }
+
+    const porGrupo: string[][] = [];
+    for (const g of grupos) {
+      const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
+      if (delGrupo.length === 0) continue;
+      const tabla = this.calcularTablaDeLista(delGrupo);
+      const top = tabla.slice(0, clasificadosPorGrupo).map((t) => t.equipo);
+      if (top.length > 0) porGrupo.push(top);
     }
 
     const ordenados: string[] = [];
