@@ -1,0 +1,16 @@
+{
+  "name": "PichangaPro",
+  "short_name": "PichangaPro",
+  "start_url": "/nuevo",
+  "display": "standalone",
+  "theme_color": "#0f172a",
+  "background_color": "#090d16",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

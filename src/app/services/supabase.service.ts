@@ -1,0 +1,238 @@
+import { Injectable } from '@angular/core';
+import { createClient, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { environment } from '../../environments/environment';
+
+export interface Partido {
+  id: string;
+  codigo: string;
+  titulo: string;
+  cancha: string;
+  fecha_hora: string;
+  cupo_maximo: number;
+  costo_total: number;
+  pin_admin: string;
+  created_at: string;
+}
+
+export interface NuevoPartidoInput {
+  codigo?: string;
+  titulo: string;
+  cancha: string;
+  fecha_hora: string;
+  cupo_maximo: number;
+  costo_total: number;
+  pin_admin: string;
+}
+
+export interface Jugador {
+  id: string;
+  partido_id: string;
+  nombre: string;
+  nivel: number;
+  es_arquero: boolean;
+  equipo?: 'A' | 'B' | null;
+  pagado: boolean;
+  created_at: string;
+}
+
+export interface NuevoJugadorInput {
+  partido_id: string;
+  nombre: string;
+  nivel: number;
+  es_arquero: boolean;
+}
+
+export interface PartidoReciente {
+  codigo: string;
+  titulo: string;
+  cancha: string;
+  fecha_hora: string;
+}
+
+const STORAGE_KEY_RECIENTES = 'pichangapro_recientes';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class SupabaseService {
+  private readonly supabase: SupabaseClient;
+
+  constructor() {
+    this.supabase = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+  }
+
+  /** Genera un código corto alfanumérico de 6 caracteres para compartir el partido. */
+  generarCodigoCorto(longitud = 6): string {
+    const caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let codigo = '';
+    for (let i = 0; i < longitud; i++) {
+      const indice = Math.floor(Math.random() * caracteres.length);
+      codigo += caracteres[indice];
+    }
+    return codigo;
+  }
+
+  async crearPartido(input: NuevoPartidoInput): Promise<Partido> {
+    const codigo = (input.codigo?.trim() || this.generarCodigoCorto()).toUpperCase();
+    const { data, error } = await this.supabase
+      .from('partidos')
+      .insert({
+        codigo,
+        titulo: input.titulo.trim(),
+        cancha: input.cancha.trim(),
+        fecha_hora: input.fecha_hora,
+        cupo_maximo: input.cupo_maximo,
+        costo_total: input.costo_total,
+        pin_admin: input.pin_admin.trim(),
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data as Partido;
+  }
+
+  async obtenerPartidoPorCodigo(codigo: string): Promise<Partido | null> {
+    const { data, error } = await this.supabase
+      .from('partidos')
+      .select('*')
+      .eq('codigo', codigo.trim().toUpperCase())
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    return data as Partido | null;
+  }
+
+  async listarJugadores(partidoId: string): Promise<Jugador[]> {
+    const { data, error } = await this.supabase
+      .from('jugadores')
+      .select('*')
+      .eq('partido_id', partidoId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      throw error;
+    }
+
+    return (data ?? []) as Jugador[];
+  }
+
+  async agregarJugador(input: NuevoJugadorInput): Promise<Jugador> {
+    const { data, error } = await this.supabase
+      .from('jugadores')
+      .insert({
+        partido_id: input.partido_id,
+        nombre: input.nombre.trim(),
+        nivel: input.nivel,
+        es_arquero: input.es_arquero,
+        pagado: false,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data as Jugador;
+  }
+
+  async actualizarEstadoPago(jugadorId: string, pagado: boolean): Promise<Jugador> {
+    const { data, error } = await this.supabase
+      .from('jugadores')
+      .update({ pagado })
+      .eq('id', jugadorId)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return data as Jugador;
+  }
+
+  async eliminarJugador(jugadorId: string): Promise<void> {
+    const { error } = await this.supabase.from('jugadores').delete().eq('id', jugadorId);
+
+    if (error) {
+      throw error;
+    }
+  }
+
+  async actualizarEquipos(asignaciones: { id: string; equipo: 'A' | 'B' | null }[]): Promise<void> {
+    await Promise.all(
+      asignaciones.map(async ({ id, equipo }) => {
+        const { error } = await this.supabase.from('jugadores').update({ equipo }).eq('id', id);
+        if (error) {
+          throw error;
+        }
+      })
+    );
+  }
+
+  suscribirPartido(partidoId: string, onChange: () => void): RealtimeChannel {
+    return this.supabase
+      .channel(`partido-${partidoId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'partidos',
+          filter: `id=eq.${partidoId}`,
+        },
+        () => onChange()
+      )
+      .subscribe();
+  }
+
+  suscribirJugadores(partidoId: string, onChange: () => void): RealtimeChannel {
+    return this.supabase
+      .channel(`jugadores-partido-${partidoId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'jugadores',
+          filter: `partido_id=eq.${partidoId}`,
+        },
+        () => onChange()
+      )
+      .subscribe();
+  }
+
+  async desuscribirCanal(channel: RealtimeChannel): Promise<void> {
+    await this.supabase.removeChannel(channel);
+  }
+
+  guardarPartidoReciente(partido: PartidoReciente): void {
+    try {
+      const actuales = this.obtenerPartidosRecientes().filter(
+        (p) => p.codigo !== partido.codigo
+      );
+      const actualizados = [partido, ...actuales].slice(0, 5);
+      localStorage.setItem(STORAGE_KEY_RECIENTES, JSON.stringify(actualizados));
+    } catch {
+      // Ignorar errores de localStorage (modo privado o cuota)
+    }
+  }
+
+  obtenerPartidosRecientes(): PartidoReciente[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_RECIENTES);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+}
