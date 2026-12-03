@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import {
+  BracketEstado,
   Encuentro,
   Jugador,
   Partido,
@@ -15,6 +16,7 @@ import {
 
 type Pestana = 'lista' | 'equipos' | 'caja';
 type Modalidad = 'triangular' | 'eliminatorias' | 'puntos';
+type ModoCobro = 'individual' | 'equipo';
 
 interface EquipoGrupo {
   codigo: string;
@@ -100,27 +102,66 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
             </a>
           </div>
 
-          <div class="mt-3 space-y-1 text-sm text-slate-300">
+  <div class="mt-3 space-y-1 text-sm text-slate-300">
             <p>📍 {{ p.cancha }}</p>
-            <p>🗓️ {{ formatearFecha(p.fecha_hora) }}</p>
+            <div class="flex items-center justify-between gap-2">
+              <p>🗓️ {{ formatearFecha(p.fecha_hora) }}</p>
+              <button
+                type="button"
+                (click)="editandoFechaPartido.set(!editandoFechaPartido())"
+                class="text-xs text-emerald-400 hover:text-emerald-300"
+              >
+                {{ editandoFechaPartido() ? 'Cerrar' : '✏️ Editar fecha' }}
+              </button>
+            </div>
+            @if (editandoFechaPartido()) {
+              <div class="mt-2 flex gap-2">
+                <input
+                  type="datetime-local"
+                  [ngModel]="nuevaFechaPartido()"
+                  (ngModelChange)="nuevaFechaPartido.set($event)"
+                  class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  (click)="guardarFechaPartido()"
+                  class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950"
+                >
+                  Guardar
+                </button>
+              </div>
+            }
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-2">
+          <div class="mt-4 grid grid-cols-3 gap-2">
             <button
               type="button"
               (click)="copiarEnlace()"
-              class="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+              class="flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800/80 px-2 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800"
             >
-              {{ copiado() === 'enlace' ? '✅ Enlace copiado' : '🔗 Copiar enlace' }}
+              {{ copiado() === 'enlace' ? '✅ Copiado' : '🔗 Enlace' }}
             </button>
             <button
               type="button"
               (click)="compartirConvocatoriaWhatsApp()"
-              class="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+              class="flex items-center justify-center gap-1 rounded-xl bg-emerald-500 px-2 py-2 text-[11px] font-semibold text-slate-950 transition hover:bg-emerald-400"
             >
-              📲 Convocar WhatsApp
+              📲 WhatsApp
+            </button>
+            <button
+              type="button"
+              (click)="guardarProgresoManual()"
+              [disabled]="guardandoProgreso()"
+              class="flex items-center justify-center gap-1 rounded-xl border border-sky-500/40 bg-sky-500/15 px-2 py-2 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-50"
+            >
+              {{ guardandoProgreso() ? '⏳...' : '💾 Guardar' }}
             </button>
           </div>
+          @if (torneoConfig().ultimoGuardado; as ug) {
+            <p class="mt-2 text-right text-[10px] text-slate-400">
+              Último guardado: {{ formatearHora(ug) }}
+            </p>
+          }
         </header>
 
         @if (errorMsg()) {
@@ -520,15 +561,24 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                   <ul class="space-y-2.5">
                     @for (enc of torneoConfig().encuentros; track enc.id; let idx = $index) {
                       <li class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
-                        <div class="mb-2 flex items-center justify-between text-[11px] text-slate-400">
+                        <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
                           <span class="font-semibold text-emerald-400">
-                            ⏰ {{ calcularHoraEncuentro(p.fecha_hora, idx) }}
+                            ⏰ {{ enc.fechaHora ? formatearFecha(enc.fechaHora) : calcularHoraEncuentro(p.fecha_hora, idx) }}
                           </span>
-                          @if (enc.grupo) {
-                            <span class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                              Grupo {{ enc.grupo }}
-                            </span>
-                          }
+                          <div class="flex items-center gap-1.5">
+                            @if (enc.grupo) {
+                              <span class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                                Grupo {{ enc.grupo }}
+                              </span>
+                            }
+                            <input
+                              type="datetime-local"
+                              [ngModel]="enc.fechaHora ?? ''"
+                              (ngModelChange)="actualizarFechaEncuentro(enc.id, $event)"
+                              title="Ajustar fecha/hora del encuentro"
+                              class="w-32 rounded border border-slate-800 bg-slate-900 px-1 py-0.5 text-[10px] text-slate-300"
+                            />
+                          </div>
                         </div>
 
                         <div class="mb-2 flex items-center justify-center gap-2">
@@ -636,6 +686,138 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                       </table>
                     </div>
                   }
+                }
+              </div>
+
+              <!-- Cuadro Visual de Llaves / Bracket Simétrico -->
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-white">🏆 Cuadro de Llaves (Bracket)</h3>
+                  <button
+                    type="button"
+                    (click)="generarBracket()"
+                    [disabled]="equiposFormados().length < 2"
+                    class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700 disabled:opacity-50"
+                  >
+                    {{ torneoConfig().bracket ? 'Regenerar llaves' : 'Generar llaves' }}
+                  </button>
+                </div>
+
+                @if (torneoConfig().bracket; as br) {
+                  <div class="overflow-x-auto pb-2">
+                    <div class="flex min-w-[540px] items-center justify-between gap-3">
+                      <!-- Lado Izquierdo -->
+                      <div class="flex-1 space-y-2.5">
+                        <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Llave Izquierda
+                        </p>
+                        @for (enc of br.izquierda; track enc.id) {
+                          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorBracket('izquierda', enc.id, enc.equipoA)"
+                              [class]="
+                                enc.ganador === enc.equipoA
+                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
+                              "
+                            >
+                              Eq. {{ enc.equipoA }}
+                            </button>
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorBracket('izquierda', enc.id, enc.equipoB)"
+                              [class]="
+                                enc.ganador === enc.equipoB
+                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
+                              "
+                            >
+                              {{ enc.equipoB === 'BYE' ? '— (Pasa directo)' : 'Eq. ' + enc.equipoB }}
+                            </button>
+                          </div>
+                        }
+                      </div>
+
+                      <!-- FINAL Central -->
+                      <div class="w-40 shrink-0 space-y-2">
+                        <p class="text-center text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                          ⭐ FINAL
+                        </p>
+                        @if (br.final; as fin) {
+                          <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-1.5">
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorFinal(fin.equipoA)"
+                              [disabled]="fin.equipoA === '?'"
+                              [class]="
+                                fin.ganador === fin.equipoA && fin.equipoA !== '?'
+                                  ? 'w-full rounded-lg bg-amber-400 px-2 py-1.5 text-center text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1.5 text-center text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                              "
+                            >
+                              {{ fin.equipoA === '?' ? 'Por definir' : 'Eq. ' + fin.equipoA }}
+                            </button>
+                            <p class="text-center text-[10px] text-amber-300/70">VS</p>
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorFinal(fin.equipoB)"
+                              [disabled]="fin.equipoB === '?'"
+                              [class]="
+                                fin.ganador === fin.equipoB && fin.equipoB !== '?'
+                                  ? 'w-full rounded-lg bg-amber-400 px-2 py-1.5 text-center text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1.5 text-center text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                              "
+                            >
+                              {{ fin.equipoB === '?' ? 'Por definir' : 'Eq. ' + fin.equipoB }}
+                            </button>
+                          </div>
+                        }
+                        @if (br.campeon) {
+                          <div class="rounded-xl bg-emerald-500/20 px-2 py-1.5 text-center text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/40">
+                            🏆 Campeón: Eq. {{ br.campeon }}
+                          </div>
+                        }
+                      </div>
+
+                      <!-- Lado Derecho -->
+                      <div class="flex-1 space-y-2.5">
+                        <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Llave Derecha
+                        </p>
+                        @for (enc of br.derecha; track enc.id) {
+                          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorBracket('derecha', enc.id, enc.equipoA)"
+                              [class]="
+                                enc.ganador === enc.equipoA
+                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
+                              "
+                            >
+                              Eq. {{ enc.equipoA }}
+                            </button>
+                            <button
+                              type="button"
+                              (click)="seleccionarGanadorBracket('derecha', enc.id, enc.equipoB)"
+                              [class]="
+                                enc.ganador === enc.equipoB
+                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
+                              "
+                            >
+                              {{ enc.equipoB === 'BYE' ? '— (Pasa directo)' : 'Eq. ' + enc.equipoB }}
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="text-xs text-slate-400">
+                    Genera el cuadro de llaves para visualizar las eliminatorias y avanzar ganadores hasta la final.
+                  </p>
                 }
               </div>
 
@@ -785,9 +967,37 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               </div>
             }
 
+            <!-- Selector de modo de cobro -->
+            <div class="grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-900 p-1">
+              <button
+                type="button"
+                (click)="modoCobro.set('individual')"
+                [class]="
+                  modoCobro() === 'individual'
+                    ? 'rounded-lg bg-emerald-500 py-1.5 text-xs font-semibold text-slate-950'
+                    : 'rounded-lg py-1.5 text-xs font-medium text-slate-400 hover:text-white'
+                "
+              >
+                👤 Individual
+              </button>
+              <button
+                type="button"
+                (click)="modoCobro.set('equipo')"
+                [class]="
+                  modoCobro() === 'equipo'
+                    ? 'rounded-lg bg-emerald-500 py-1.5 text-xs font-semibold text-slate-950'
+                    : 'rounded-lg py-1.5 text-xs font-medium text-slate-400 hover:text-white'
+                "
+              >
+                👥 Por Equipo / Grupo
+              </button>
+            </div>
+
             <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
               <div class="mb-3 flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-white">Control de pagos</h3>
+                <h3 class="text-sm font-semibold text-white">
+                  {{ modoCobro() === 'individual' ? 'Control de pagos' : 'Pagos por Equipo' }}
+                </h3>
                 <span class="text-xs text-slate-400">
                   Pagados: {{ pagadosCount() }}/{{ jugadoresCaja().length }}
                 </span>
@@ -795,6 +1005,34 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
 
               @if (jugadoresCaja().length === 0) {
                 <p class="py-4 text-center text-sm text-slate-500">No hay jugadores registrados aún.</p>
+              } @else if (modoCobro() === 'equipo' && equiposFormados().length > 0) {
+                <ul class="divide-y divide-slate-800">
+                  @for (eq of equiposFormados(); track eq.codigo) {
+                    <li class="flex items-center justify-between py-3">
+                      <div>
+                        <p class="text-sm font-semibold text-white">
+                          Equipo {{ eq.codigo }} ({{ eq.jugadores.length }} jug.)
+                        </p>
+                        <p class="text-xs text-slate-400">
+                          Total: S/ {{ (cuotaPorJugador() * eq.jugadores.length) | number: '1.2-2' }} •
+                          Pagados: {{ contarPagadosEquipo(eq.jugadores) }}/{{ eq.jugadores.length }}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="togglePagoEquipo(eq.jugadores)"
+                        [disabled]="accionCargando() || (!!p.pin_admin && !adminVerificado())"
+                        [class]="
+                          equipoTodoPagado(eq.jugadores)
+                            ? 'rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40'
+                            : 'rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-50'
+                        "
+                      >
+                        {{ equipoTodoPagado(eq.jugadores) ? '✅ Pagado' : '⏳ Marcar Pagado' }}
+                      </button>
+                    </li>
+                  }
+                </ul>
               } @else {
                 <ul class="divide-y divide-slate-800">
                   @for (j of jugadoresCaja(); track j.id) {
@@ -855,6 +1093,12 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
   // Disciplina
   readonly jugadorTarjetaId = signal('');
+
+  // Cobro y continuidad
+  readonly modoCobro = signal<ModoCobro>('individual');
+  readonly guardandoProgreso = signal(false);
+  readonly editandoFechaPartido = signal(false);
+  readonly nuevaFechaPartido = signal('');
 
   readonly reglasDisciplina = computed(() => ({
     ...DEFAULT_REGLAS_DISCIPLINA,
@@ -1270,6 +1514,160 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     const cfg = this.torneoConfig();
     const tarjetas = (cfg.tarjetas ?? []).filter((t) => t.jugadorId !== jugadorId);
     void this.guardarTorneoConfig({ ...cfg, tarjetas });
+  }
+
+  async guardarProgresoManual(): Promise<void> {
+    const p = this.partido();
+    if (!p) return;
+    this.guardandoProgreso.set(true);
+    this.errorMsg.set(null);
+    try {
+      const nueva: TorneoConfig = {
+        ...this.torneoConfig(),
+        ultimoGuardado: new Date().toISOString(),
+      };
+      this.torneoConfig.set(nueva);
+      await this.supabase.actualizarTorneoConfig(p.id, nueva);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar el progreso.';
+      this.errorMsg.set(msg);
+    } finally {
+      this.guardandoProgreso.set(false);
+    }
+  }
+
+  async guardarFechaPartido(): Promise<void> {
+    const p = this.partido();
+    const nueva = this.nuevaFechaPartido();
+    if (!p || !nueva) return;
+    try {
+      const iso = new Date(nueva).toISOString();
+      await this.supabase.actualizarFechaPartido(p.id, iso);
+      this.partido.set({ ...p, fecha_hora: iso });
+      this.editandoFechaPartido.set(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar la fecha.';
+      this.errorMsg.set(msg);
+    }
+  }
+
+  actualizarFechaEncuentro(encuentroId: string, fechaHora: string): void {
+    const cfg = this.torneoConfig();
+    const encuentros = cfg.encuentros.map((e) =>
+      e.id === encuentroId ? { ...e, fechaHora: fechaHora || null } : e
+    );
+    void this.guardarTorneoConfig({ ...cfg, encuentros });
+  }
+
+  generarBracket(): void {
+    const eqs = this.equiposFormados().map((e) => e.codigo);
+    if (eqs.length < 2) return;
+
+    const mitad = Math.ceil(eqs.length / 2);
+    const izqEqs = eqs.slice(0, mitad);
+    const derEqs = eqs.slice(mitad);
+
+    const crearCruces = (lista: string[], prefijo: string): Encuentro[] => {
+      const cruces: Encuentro[] = [];
+      for (let i = 0; i < lista.length; i += 2) {
+        cruces.push({
+          id: `${prefijo}-${i / 2 + 1}`,
+          equipoA: lista[i],
+          equipoB: lista[i + 1] ?? 'BYE',
+          ganador: lista[i + 1] ? null : lista[i],
+        });
+      }
+      return cruces;
+    };
+
+    const izquierda = crearCruces(izqEqs, 'izq');
+    const derecha = crearCruces(derEqs, 'der');
+    const final: Encuentro = {
+      id: 'final',
+      equipoA: izquierda.length === 1 && izquierda[0].ganador ? izquierda[0].ganador : '?',
+      equipoB: derecha.length === 1 && derecha[0].ganador ? derecha[0].ganador : '?',
+      ganador: null,
+    };
+
+    const bracket: BracketEstado = { izquierda, derecha, final, campeon: null };
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), bracket });
+  }
+
+  seleccionarGanadorBracket(lado: 'izquierda' | 'derecha', encId: string, ganador: string): void {
+    if (ganador === 'BYE') return;
+    const cfg = this.torneoConfig();
+    const br = cfg.bracket;
+    if (!br) return;
+
+    const actualizarLado = (lista: Encuentro[]) =>
+      lista.map((e) => (e.id === encId ? { ...e, ganador } : e));
+
+    const izquierda = lado === 'izquierda' ? actualizarLado(br.izquierda) : br.izquierda;
+    const derecha = lado === 'derecha' ? actualizarLado(br.derecha) : br.derecha;
+
+    const ganadorIzq = izquierda.find((e) => e.ganador)?.ganador ?? '?';
+    const ganadorDer = derecha.find((e) => e.ganador)?.ganador ?? '?';
+    const final: Encuentro = {
+      ...(br.final ?? { id: 'final', equipoA: '?', equipoB: '?', ganador: null }),
+      equipoA: ganadorIzq,
+      equipoB: ganadorDer,
+    };
+
+    void this.guardarTorneoConfig({
+      ...cfg,
+      bracket: { ...br, izquierda, derecha, final },
+    });
+  }
+
+  seleccionarGanadorFinal(ganador: string): void {
+    if (ganador === '?') return;
+    const cfg = this.torneoConfig();
+    const br = cfg.bracket;
+    if (!br || !br.final) return;
+
+    void this.guardarTorneoConfig({
+      ...cfg,
+      bracket: {
+        ...br,
+        final: { ...br.final, ganador },
+        campeon: ganador,
+      },
+    });
+  }
+
+  contarPagadosEquipo(lista: Jugador[]): number {
+    return lista.filter((j) => j.pagado).length;
+  }
+
+  equipoTodoPagado(lista: Jugador[]): boolean {
+    return lista.length > 0 && lista.every((j) => j.pagado);
+  }
+
+  async togglePagoEquipo(lista: Jugador[]): Promise<void> {
+    const p = this.partido();
+    if (!p || lista.length === 0) return;
+    if (p.pin_admin && !this.adminVerificado()) {
+      this.errorMsg.set('Debes ingresar el PIN de administrador primero.');
+      return;
+    }
+
+    const nuevoEstado = !this.equipoTodoPagado(lista);
+    const ids = lista.map((j) => j.id);
+
+    this.accionCargando.set(true);
+    this.errorMsg.set(null);
+    try {
+      await this.supabase.actualizarPagosLote(ids, nuevoEstado);
+      const idSet = new Set(ids);
+      this.jugadores.update((prev) =>
+        prev.map((j) => (idSet.has(j.id) ? { ...j, pagado: nuevoEstado } : j))
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo actualizar el pago del equipo.';
+      this.errorMsg.set(msg);
+    } finally {
+      this.accionCargando.set(false);
+    }
   }
 
   calcularHoraEncuentro(fechaIso: string, indice: number): string {

@@ -7,9 +7,17 @@ export interface Encuentro {
   equipoA: string;
   equipoB: string;
   grupo?: string;
+  fechaHora?: string | null;
   golesA?: number | null;
   golesB?: number | null;
   ganador?: string | null;
+}
+
+export interface BracketEstado {
+  izquierda: Encuentro[];
+  derecha: Encuentro[];
+  final: Encuentro | null;
+  campeon?: string | null;
 }
 
 export interface TarjetaRegistro {
@@ -33,6 +41,8 @@ export interface TorneoConfig {
   encuentros: Encuentro[];
   tarjetas?: TarjetaRegistro[];
   reglasDisciplina?: ReglasDisciplina;
+  bracket?: BracketEstado | null;
+  ultimoGuardado?: string | null;
 }
 
 export interface Partido {
@@ -216,6 +226,29 @@ export class SupabaseService {
       .from('partidos')
       .update({ torneo_config: config })
       .eq('id', partidoId);
+
+    if (error) {
+      throw error;
+    }
+  }
+
+  async actualizarFechaPartido(partidoId: string, fechaHora: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('partidos')
+      .update({ fecha_hora: fechaHora })
+      .eq('id', partidoId);
+
+    if (error) {
+      throw error;
+    }
+  }
+
+  async actualizarPagosLote(jugadorIds: string[], pagado: boolean): Promise<void> {
+    if (jugadorIds.length === 0) return;
+    const { error } = await this.supabase
+      .from('jugadores')
+      .update({ pagado })
+      .in('id', jugadorIds);
 
     if (error) {
       throw error;
