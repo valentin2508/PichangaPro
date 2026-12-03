@@ -463,10 +463,23 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               <!-- Tarjetas de equipos con movimiento manual y grupo -->
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 @for (eq of equiposFormados(); track eq.codigo) {
-                  <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
+                  <div
+                    [class]="
+                      torneoConfig().gruposActivos && torneoConfig().asignacionGrupos[eq.codigo]
+                        ? 'rounded-2xl border-2 border-red-500 bg-red-500/5 p-3.5'
+                        : 'rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5'
+                    "
+                  >
                     <div class="mb-2 flex items-center justify-between gap-2">
                       <div>
-                        <h3 class="font-bold text-white">Equipo {{ eq.codigo }} ({{ eq.jugadores.length }})</h3>
+                        <h3 class="font-bold text-white">
+                          Equipo {{ eq.codigo }} ({{ eq.jugadores.length }})
+                          @if (torneoConfig().gruposActivos && torneoConfig().asignacionGrupos[eq.codigo]; as grp) {
+                            <span class="ml-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">
+                              Grupo {{ grp }}
+                            </span>
+                          }
+                        </h3>
                         <p class="text-[11px] text-slate-400">
                           Prom: {{ eq.nivelPromedio | number: '1.1-1' }} • Total: {{ eq.nivelTotal }} • 🧤 {{ eq.arqueros }}
                         </p>
@@ -593,6 +606,17 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                             <span class="font-semibold text-emerald-400">
                               ⏰ {{ enc.fechaHora ? formatearFecha(enc.fechaHora) : calcularHoraEncuentro(p.fecha_hora, idx) }}
                             </span>
+                            @if (enc.ganador && enc.equipoA !== 'BYE' && enc.equipoB !== 'BYE') {
+                              <span
+                                [class]="
+                                  enc.ganador === 'EMPATE'
+                                    ? 'rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300'
+                                    : 'rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300'
+                                "
+                              >
+                                {{ enc.ganador === 'EMPATE' ? '🤝 Empate' : '🏆 Ganador: Eq. ' + enc.ganador }}
+                              </span>
+                            }
                           </div>
                           <div class="flex items-center gap-1.5">
                             @if (enc.grupo) {
@@ -678,6 +702,22 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                       </li>
                     }
                   </ul>
+
+                  @if (clasificadosPorGrupoResumen().length > 0) {
+                    <div class="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs">
+                      <p class="mb-1.5 font-bold uppercase tracking-wider text-red-300">
+                        ✅ Clasificados por Grupo
+                      </p>
+                      <div class="flex flex-wrap gap-2">
+                        @for (c of clasificadosPorGrupoResumen(); track c.grupo) {
+                          <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-200 ring-1 ring-red-500/30">
+                            <strong class="text-red-300">Grupo {{ c.grupo }}:</strong>
+                            {{ c.equipos.join(', ') }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  }
 
                   @if (campeonEliminatorias(); as camp) {
                     <div class="rounded-xl bg-emerald-500/20 px-3 py-2 text-center text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/40">
@@ -1332,6 +1372,27 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly pagadosCount = computed(
     () => this.jugadoresCaja().filter((j) => j.pagado).length
   );
+
+  readonly clasificadosPorGrupoResumen = computed(() => {
+    const cfg = this.torneoConfig();
+    if (!cfg.gruposActivos || cfg.encuentros.length === 0) return [];
+    const partidosGrupo = cfg.encuentros.filter((e) => !!e.grupo);
+    const cant = cfg.clasificadosPorGrupo ?? 1;
+    const res: { grupo: string; equipos: string[] }[] = [];
+
+    for (const g of this.gruposDisponibles()) {
+      const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
+      if (delGrupo.length === 0) continue;
+      const resuelto = delGrupo.every((e) => !!e.ganador);
+      if (!resuelto) continue;
+      const tabla = this.calcularTablaDeLista(delGrupo);
+      const top = tabla.slice(0, cant).map((t) => `Eq. ${t.equipo}`);
+      if (top.length > 0) {
+        res.push({ grupo: g, equipos: top });
+      }
+    }
+    return res;
+  });
 
   readonly campeonEliminatorias = computed(() => {
     const cfg = this.torneoConfig();
