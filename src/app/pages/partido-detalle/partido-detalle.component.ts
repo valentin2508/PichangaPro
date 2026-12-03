@@ -56,6 +56,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
   duracionMinutos: 10,
   gruposActivos: false,
   cantidadGrupos: 2,
+  clasificadosPorGrupo: 1,
   asignacionGrupos: {},
   encuentros: [],
   tarjetas: [],
@@ -396,27 +397,41 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               </div>
 
               @if (torneoConfig().gruposActivos) {
-                <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-xs">
-                  <label class="flex items-center gap-2 text-slate-300">
-                    <span>Cantidad de grupos:</span>
+                <div class="space-y-2 border-t border-slate-800 pt-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 text-slate-300">
+                      <span>Grupos:</span>
+                      <select
+                        [ngModel]="torneoConfig().cantidadGrupos"
+                        (ngModelChange)="cambiarCantidadGrupos(+$event)"
+                        class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      >
+                        <option [value]="2">2 (A, B)</option>
+                        <option [value]="3">3 (A, B, C)</option>
+                        <option [value]="4">4 (A, B, C, D)</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      (click)="autoAsignarGrupos()"
+                      [disabled]="equiposFormados().length === 0"
+                      class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700 disabled:opacity-50"
+                    >
+                      Auto-asignar
+                    </button>
+                  </div>
+
+                  <label class="flex items-center justify-between gap-2 text-slate-300">
+                    <span>Clasifican a llaves:</span>
                     <select
-                      [ngModel]="torneoConfig().cantidadGrupos"
-                      (ngModelChange)="cambiarCantidadGrupos(+$event)"
+                      [ngModel]="torneoConfig().clasificadosPorGrupo ?? 1"
+                      (ngModelChange)="cambiarClasificadosPorGrupo(+$event)"
                       class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
                     >
-                      <option [value]="2">2 (A, B)</option>
-                      <option [value]="3">3 (A, B, C)</option>
-                      <option [value]="4">4 (A, B, C, D)</option>
+                      <option [value]="1">1 por grupo (solo ganadores)</option>
+                      <option [value]="2">2 por grupo (1.º y 2.º)</option>
                     </select>
                   </label>
-                  <button
-                    type="button"
-                    (click)="autoAsignarGrupos()"
-                    [disabled]="equiposFormados().length === 0"
-                    class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700 disabled:opacity-50"
-                  >
-                    Auto-asignar grupos
-                  </button>
                 </div>
               }
             </div>
@@ -1308,9 +1323,15 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
   readonly campeonEliminatorias = computed(() => {
     const cfg = this.torneoConfig();
-    if (cfg.modalidad !== 'eliminatorias' || cfg.encuentros.length === 0) return null;
-    const maxRonda = Math.max(...cfg.encuentros.map((e) => e.ronda ?? 1));
-    const ultimos = cfg.encuentros.filter((e) => (e.ronda ?? 1) === maxRonda);
+    if (cfg.encuentros.length === 0) return null;
+    const elim = cfg.gruposActivos
+      ? cfg.encuentros.filter((e) => !e.grupo)
+      : cfg.modalidad === 'eliminatorias'
+        ? cfg.encuentros
+        : [];
+    if (elim.length === 0) return null;
+    const maxRonda = Math.max(...elim.map((e) => e.ronda ?? 1));
+    const ultimos = elim.filter((e) => (e.ronda ?? 1) === maxRonda);
     if (ultimos.length === 1 && ultimos[0].ganador && ultimos[0].ganador !== 'EMPATE') {
       return ultimos[0].ganador;
     }
@@ -1427,6 +1448,15 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
   cambiarCantidadGrupos(cantidadGrupos: number): void {
     void this.guardarTorneoConfig({ ...this.torneoConfig(), cantidadGrupos });
+  }
+
+  cambiarClasificadosPorGrupo(cantidad: number): void {
+    const clasificadosPorGrupo: 1 | 2 = cantidad === 2 ? 2 : 1;
+    const cfg = { ...this.torneoConfig(), clasificadosPorGrupo };
+    if (cfg.gruposActivos && cfg.encuentros.length > 0) {
+      cfg.encuentros = this.procesarProgresionGrupos(cfg.encuentros, cfg, true);
+    }
+    void this.guardarTorneoConfig(cfg);
   }
 
   asignarEquipoAGrupo(equipo: string, grupo: string): void {
@@ -1549,16 +1579,136 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     return [...lista, ...nuevos];
   }
 
+  private calcularTablaDeLista(lista: Encuentro[]): TablaPosicion[] {
+    const stats = new Map<string, TablaPosicion>();
+    const ensure = (eq: string) => {
+      if (!stats.has(eq)) {
+        stats.set(eq, { equipo: eq, pj: 0, pg: 0, pe: 0, pp: 0, gf: 0, gc: 0, dg: 0, pts: 0 });
+      }
+      return stats.get(eq)!;
+    };
+
+    for (const enc of lista) {
+      const a = ensure(enc.equipoA);
+      const b = ensure(enc.equipoB);
+      if (!enc.ganador) continue;
+
+      const gA = enc.golesA ?? 0;
+      const gB = enc.golesB ?? 0;
+
+      a.pj++;
+      b.pj++;
+      a.gf += gA;
+      a.gc += gB;
+      b.gf += gB;
+      b.gc += gA;
+      a.dg = a.gf - a.gc;
+      b.dg = b.gf - b.gc;
+
+      if (enc.ganador === 'EMPATE') {
+        a.pe++;
+        b.pe++;
+      } else if (enc.ganador === enc.equipoA) {
+        a.pg++;
+        a.pts += 3;
+        b.pp++;
+      } else if (enc.ganador === enc.equipoB) {
+        b.pg++;
+        b.pts += 3;
+        a.pp++;
+      }
+    }
+
+    return Array.from(stats.values()).sort(
+      (x, y) => y.pts - x.pts || y.dg - x.dg || y.gf - x.gf || x.equipo.localeCompare(y.equipo)
+    );
+  }
+
+  private procesarProgresionGrupos(
+    encuentros: Encuentro[],
+    cfg: TorneoConfig,
+    editadoEnGrupo: boolean,
+    rondaEditada?: number
+  ): Encuentro[] {
+    const partidosGrupo = encuentros.filter((e) => !!e.grupo);
+    const partidosElim = encuentros.filter((e) => !e.grupo);
+
+    if (partidosGrupo.length === 0) return encuentros;
+
+    const gruposCompletos = partidosGrupo.every((e) => !!e.ganador);
+    if (!gruposCompletos) {
+      return partidosGrupo;
+    }
+
+    if (!editadoEnGrupo && partidosElim.length > 0) {
+      const elimActualizados = this.procesarProgresionEliminatorias(partidosElim, rondaEditada);
+      return [...partidosGrupo, ...elimActualizados];
+    }
+
+    const clasificadosPorGrupo = cfg.clasificadosPorGrupo ?? 1;
+    const grupos = this.gruposDisponibles();
+    const porGrupo: string[][] = [];
+
+    for (const g of grupos) {
+      const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
+      if (delGrupo.length === 0) continue;
+      const tabla = this.calcularTablaDeLista(delGrupo);
+      const top = tabla.slice(0, clasificadosPorGrupo).map((t) => t.equipo);
+      if (top.length > 0) porGrupo.push(top);
+    }
+
+    const ordenados: string[] = [];
+    if (clasificadosPorGrupo === 2 && porGrupo.length >= 2) {
+      for (let i = 0; i < porGrupo.length; i += 2) {
+        const g1 = porGrupo[i];
+        const g2 = porGrupo[i + 1];
+        if (g1 && g2) {
+          ordenados.push(g1[0], g2[1] ?? g2[0]);
+          if (g1[1]) ordenados.push(g2[0], g1[1]);
+        } else if (g1) {
+          ordenados.push(...g1);
+        }
+      }
+    } else {
+      for (const g of porGrupo) {
+        ordenados.push(...g);
+      }
+    }
+
+    if (ordenados.length < 2) return partidosGrupo;
+
+    const etapa = this.etapaPorCantidad(ordenados.length);
+    const elimRonda1: Encuentro[] = [];
+    for (let i = 0; i < ordenados.length; i += 2) {
+      const a = ordenados[i];
+      const b = ordenados[i + 1] ?? 'BYE';
+      elimRonda1.push({
+        id: `enc-elim-r1-${i / 2 + 1}`,
+        equipoA: a,
+        equipoB: b,
+        ronda: 1,
+        etapa,
+        ganador: b === 'BYE' ? a : null,
+      });
+    }
+
+    return [...partidosGrupo, ...elimRonda1];
+  }
+
   registrarGanador(encuentroId: string, ganador: string): void {
     const cfg = this.torneoConfig();
     let rondaEditada: number | undefined;
+    let editadoEnGrupo = false;
     let encuentros = cfg.encuentros.map((e) => {
       if (e.id !== encuentroId) return e;
+      editadoEnGrupo = !!e.grupo;
       rondaEditada = e.ronda ?? 1;
       return { ...e, ganador: e.ganador === ganador ? null : ganador };
     });
 
-    if (cfg.modalidad === 'eliminatorias') {
+    if (cfg.gruposActivos) {
+      encuentros = this.procesarProgresionGrupos(encuentros, cfg, editadoEnGrupo, rondaEditada);
+    } else if (cfg.modalidad === 'eliminatorias') {
       encuentros = this.procesarProgresionEliminatorias(encuentros, rondaEditada);
     }
 
@@ -1569,8 +1719,10 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     const cfg = this.torneoConfig();
     const num = valor === '' || valor === null ? null : Math.max(0, Number(valor));
     let rondaEditada: number | undefined;
+    let editadoEnGrupo = false;
     let encuentros = cfg.encuentros.map((e) => {
       if (e.id !== encuentroId) return e;
+      editadoEnGrupo = !!e.grupo;
       rondaEditada = e.ronda ?? 1;
       const golesA = lado === 'A' ? num : (e.golesA ?? null);
       const golesB = lado === 'B' ? num : (e.golesB ?? null);
@@ -1581,7 +1733,9 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       return { ...e, golesA, golesB, ganador };
     });
 
-    if (cfg.modalidad === 'eliminatorias') {
+    if (cfg.gruposActivos) {
+      encuentros = this.procesarProgresionGrupos(encuentros, cfg, editadoEnGrupo, rondaEditada);
+    } else if (cfg.modalidad === 'eliminatorias') {
       encuentros = this.procesarProgresionEliminatorias(encuentros, rondaEditada);
     }
 
