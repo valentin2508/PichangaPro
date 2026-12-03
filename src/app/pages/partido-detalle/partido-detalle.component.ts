@@ -710,10 +710,16 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                       </p>
                       <div class="flex flex-wrap gap-2">
                         @for (c of clasificadosPorGrupoResumen(); track c.grupo) {
-                          <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-200 ring-1 ring-red-500/30">
-                            <strong class="text-red-300">Grupo {{ c.grupo }}:</strong>
-                            {{ c.equipos.join(', ') }}
-                          </span>
+                          @if (c.empatePendiente) {
+                            <span class="rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-200 ring-1 ring-amber-500/40">
+                              ⚠️ <strong>Grupo {{ c.grupo }}:</strong> Empate pendiente de desempate ({{ c.empatePendiente.join(', ') }})
+                            </span>
+                          } @else {
+                            <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-200 ring-1 ring-red-500/30">
+                              <strong class="text-red-300">Grupo {{ c.grupo }}:</strong>
+                              {{ c.equipos.join(', ') }}
+                            </span>
+                          }
                         }
                       </div>
                     </div>
@@ -1378,7 +1384,7 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     if (!cfg.gruposActivos || cfg.encuentros.length === 0) return [];
     const partidosGrupo = cfg.encuentros.filter((e) => !!e.grupo);
     const cant = cfg.clasificadosPorGrupo ?? 1;
-    const res: { grupo: string; equipos: string[] }[] = [];
+    const res: { grupo: string; equipos: string[]; empatePendiente: string[] | null }[] = [];
 
     for (const g of this.gruposDisponibles()) {
       const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
@@ -1386,9 +1392,26 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       const resuelto = delGrupo.every((e) => !!e.ganador);
       if (!resuelto) continue;
       const tabla = this.calcularTablaDeLista(delGrupo);
+
+      if (tabla.length > cant) {
+        const corte = tabla[cant - 1];
+        const siguiente = tabla[cant];
+        if (
+          corte.pts === siguiente.pts &&
+          corte.dg === siguiente.dg &&
+          corte.gf === siguiente.gf
+        ) {
+          const empatados = tabla
+            .filter((t) => t.pts === corte.pts && t.dg === corte.dg && t.gf === corte.gf)
+            .map((t) => `Eq. ${t.equipo}`);
+          res.push({ grupo: g, equipos: [], empatePendiente: empatados });
+          continue;
+        }
+      }
+
       const top = tabla.slice(0, cant).map((t) => `Eq. ${t.equipo}`);
       if (top.length > 0) {
-        res.push({ grupo: g, equipos: top });
+        res.push({ grupo: g, equipos: top, empatePendiente: null });
       }
     }
     return res;
