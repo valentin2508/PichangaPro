@@ -2,6 +2,23 @@ import { Injectable } from '@angular/core';
 import { createClient, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 
+export interface Encuentro {
+  id: string;
+  equipoA: string;
+  equipoB: string;
+  grupo?: string;
+  ganador?: string | null;
+}
+
+export interface TorneoConfig {
+  modalidad: 'triangular' | 'eliminatorias';
+  duracionMinutos: number;
+  gruposActivos: boolean;
+  cantidadGrupos: number;
+  asignacionGrupos: Record<string, string>;
+  encuentros: Encuentro[];
+}
+
 export interface Partido {
   id: string;
   codigo: string;
@@ -11,6 +28,7 @@ export interface Partido {
   cupo_maximo: number;
   costo_total: number;
   pin_admin: string;
+  torneo_config?: TorneoConfig | null;
   created_at: string;
 }
 
@@ -175,6 +193,17 @@ export class SupabaseService {
         }
       })
     );
+  }
+
+  async actualizarTorneoConfig(partidoId: string, config: TorneoConfig): Promise<void> {
+    const { error } = await this.supabase
+      .from('partidos')
+      .update({ torneo_config: config })
+      .eq('id', partidoId);
+
+    if (error) {
+      throw error;
+    }
   }
 
   suscribirPartido(partidoId: string, onChange: () => void): RealtimeChannel {

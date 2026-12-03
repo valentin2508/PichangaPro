@@ -12,6 +12,7 @@ create table if not exists public.partidos (
   cupo_maximo integer not null check (cupo_maximo > 0),
   costo_total numeric(10, 2) not null default 0 check (costo_total >= 0),
   pin_admin text not null,
+  torneo_config jsonb,
   created_at timestamptz not null default now()
 );
 

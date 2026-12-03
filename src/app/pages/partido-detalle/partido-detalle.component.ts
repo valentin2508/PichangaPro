@@ -3,7 +3,13 @@ import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { Jugador, Partido, SupabaseService } from '../../services/supabase.service';
+import {
+  Encuentro,
+  Jugador,
+  Partido,
+  SupabaseService,
+  TorneoConfig,
+} from '../../services/supabase.service';
 
 type Pestana = 'lista' | 'equipos' | 'caja';
 type Modalidad = 'triangular' | 'eliminatorias';
@@ -12,7 +18,25 @@ interface EquipoGrupo {
   codigo: string;
   jugadores: Jugador[];
   nivelTotal: number;
+  nivelPromedio: number;
+  arqueros: number;
 }
+
+interface TablaPosicion {
+  equipo: string;
+  ganados: number;
+  empatados: number;
+  jugados: number;
+}
+
+const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
+  modalidad: 'triangular',
+  duracionMinutos: 10,
+  gruposActivos: false,
+  cantidadGrupos: 2,
+  asignacionGrupos: {},
+  encuentros: [],
+};
 
 @Component({
   selector: 'app-partido-detalle',
@@ -246,17 +270,14 @@ interface EquipoGrupo {
         <!-- PESTAÑA 2: EQUIPOS -->
         @if (pestanaActiva() === 'equipos') {
           <section class="space-y-4">
-            <!-- Selector de modalidad -->
-            <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
-              <p class="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-                Modalidad de juego
-              </p>
+            <!-- Configuración de modalidad, duración y grupos -->
+            <div class="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
               <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  (click)="modalidad.set('triangular')"
+                  (click)="cambiarModalidad('triangular')"
                   [class]="
-                    modalidad() === 'triangular'
+                    torneoConfig().modalidad === 'triangular'
                       ? 'rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
                       : 'rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-400 hover:text-white'
                   "
@@ -265,16 +286,65 @@ interface EquipoGrupo {
                 </button>
                 <button
                   type="button"
-                  (click)="modalidad.set('eliminatorias')"
+                  (click)="cambiarModalidad('eliminatorias')"
                   [class]="
-                    modalidad() === 'eliminatorias'
+                    torneoConfig().modalidad === 'eliminatorias'
                       ? 'rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
                       : 'rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-400 hover:text-white'
                   "
                 >
-                  🏆 Eliminatorias (Relámpago)
+                  🏆 Eliminatorias
                 </button>
               </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <label class="flex items-center gap-2 text-slate-300">
+                  <span>⏱️ Min/partido:</span>
+                  <input
+                    type="number"
+                    min="5"
+                    max="60"
+                    [ngModel]="torneoConfig().duracionMinutos"
+                    (ngModelChange)="cambiarDuracion(+$event)"
+                    class="w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-center text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </label>
+
+                <label class="flex cursor-pointer items-center gap-2 text-slate-300">
+                  <input
+                    type="checkbox"
+                    [ngModel]="torneoConfig().gruposActivos"
+                    (ngModelChange)="toggleGrupos($event)"
+                    class="h-4 w-4 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
+                  />
+                  Jugar por grupos
+                </label>
+              </div>
+
+              @if (torneoConfig().gruposActivos) {
+                <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-xs">
+                  <label class="flex items-center gap-2 text-slate-300">
+                    <span>Cantidad de grupos:</span>
+                    <select
+                      [ngModel]="torneoConfig().cantidadGrupos"
+                      (ngModelChange)="cambiarCantidadGrupos(+$event)"
+                      class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    >
+                      <option [value]="2">2 (A, B)</option>
+                      <option [value]="3">3 (A, B, C)</option>
+                      <option [value]="4">4 (A, B, C, D)</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    (click)="autoAsignarGrupos()"
+                    [disabled]="equiposFormados().length === 0"
+                    class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700 disabled:opacity-50"
+                  >
+                    Auto-asignar grupos
+                  </button>
+                </div>
+              }
             </div>
 
             <div class="flex gap-2">
@@ -284,7 +354,7 @@ interface EquipoGrupo {
                 [disabled]="accionCargando() || jugadores().length < 2"
                 class="flex-1 rounded-xl bg-emerald-500 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
               >
-                ⚖️ Armar Equipos Equilibrados
+                ⚖️ Armar Equipos
               </button>
               <button
                 type="button"
@@ -298,37 +368,56 @@ interface EquipoGrupo {
 
             @if (equiposFormados().length === 0) {
               <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center text-sm text-slate-400">
-                Presiona "Armar Equipos Equilibrados" para repartir a los {{ jugadores().length }} inscritos en equipos de {{ tamanoPorEquipo() }} jugadores.
+                Presiona "Armar Equipos" para repartir a los {{ jugadores().length }} inscritos en equipos de {{ tamanoPorEquipo() }} jugadores.
               </div>
             } @else {
-              <!-- Resumen de fixture sugerido -->
-              <div class="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs text-emerald-200">
-                <p class="font-semibold text-emerald-300">
-                  {{ modalidad() === 'triangular' ? '🔄 Fixture Triangular / Rotación' : '🏆 Llaves Eliminatorias (Relámpago)' }}
-                </p>
-                <p class="mt-1 text-slate-300">{{ fixtureSugerido() }}</p>
-              </div>
-
-              <!-- Tarjetas de equipos -->
+              <!-- Tarjetas de equipos con movimiento manual y grupo -->
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 @for (eq of equiposFormados(); track eq.codigo) {
-                  <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-                    <div class="mb-3 flex items-center justify-between">
-                      <h3 class="font-bold text-white">Equipo {{ eq.codigo }} ({{ eq.jugadores.length }})</h3>
-                      <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">
-                        Nivel: {{ eq.nivelTotal }}
-                      </span>
+                  <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                      <div>
+                        <h3 class="font-bold text-white">Equipo {{ eq.codigo }} ({{ eq.jugadores.length }})</h3>
+                        <p class="text-[11px] text-slate-400">
+                          Prom: {{ eq.nivelPromedio | number: '1.1-1' }} • Total: {{ eq.nivelTotal }} • 🧤 {{ eq.arqueros }}
+                        </p>
+                      </div>
+
+                      @if (torneoConfig().gruposActivos) {
+                        <select
+                          [ngModel]="torneoConfig().asignacionGrupos[eq.codigo] || 'A'"
+                          (ngModelChange)="asignarEquipoAGrupo(eq.codigo, $event)"
+                          class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] font-semibold text-emerald-300 focus:border-emerald-500 focus:outline-none"
+                        >
+                          @for (g of gruposDisponibles(); track g) {
+                            <option [value]="g">Grupo {{ g }}</option>
+                          }
+                        </select>
+                      }
                     </div>
-                    <ul class="space-y-2">
+
+                    <ul class="space-y-1.5">
                       @for (j of eq.jugadores; track j.id) {
-                        <li class="flex items-center justify-between rounded-lg bg-slate-950/70 px-3 py-2 text-sm">
-                          <span class="text-white">
+                        <li class="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs">
+                          <span class="truncate text-white">
                             {{ j.nombre }}
                             @if (j.es_arquero) {
-                              <span class="ml-1">🧤</span>
+                              <span>🧤</span>
                             }
+                            <span class="text-slate-500">(N{{ j.nivel }})</span>
                           </span>
-                          <span class="text-xs text-slate-400">N{{ j.nivel }}</span>
+                          <select
+                            [ngModel]="j.equipo"
+                            (ngModelChange)="moverJugador(j, $event)"
+                            [disabled]="accionCargando()"
+                            class="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-emerald-500 focus:outline-none"
+                          >
+                            @for (dest of opcionesDestino(); track dest) {
+                              <option [value]="dest">
+                                {{ dest === 'COMODIN' ? 'Banca' : 'Eq. ' + dest }}
+                              </option>
+                            }
+                          </select>
                         </li>
                       }
                     </ul>
@@ -338,25 +427,133 @@ interface EquipoGrupo {
 
               <!-- Comodines -->
               @if (comodines().length > 0) {
-                <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+                <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5">
                   <h3 class="mb-2 text-sm font-bold text-amber-300">
                     🪑 Banca / Comodín ({{ comodines().length }})
                   </h3>
                   <ul class="space-y-1.5">
                     @for (j of comodines(); track j.id) {
-                      <li class="flex items-center justify-between rounded-lg bg-slate-950/70 px-3 py-2 text-sm">
-                        <span class="text-slate-200">
+                      <li class="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-xs">
+                        <span class="truncate text-slate-200">
                           {{ j.nombre }}
                           @if (j.es_arquero) {
-                            <span class="ml-1">🧤</span>
+                            <span>🧤</span>
                           }
+                          <span class="text-slate-500">(N{{ j.nivel }})</span>
                         </span>
-                        <span class="text-xs text-slate-400">N{{ j.nivel }}</span>
+                        <select
+                          [ngModel]="j.equipo"
+                          (ngModelChange)="moverJugador(j, $event)"
+                          [disabled]="accionCargando()"
+                          class="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-emerald-500 focus:outline-none"
+                        >
+                          @for (dest of opcionesDestino(); track dest) {
+                            <option [value]="dest">
+                              {{ dest === 'COMODIN' ? 'Banca' : 'Eq. ' + dest }}
+                            </option>
+                          }
+                        </select>
                       </li>
                     }
                   </ul>
                 </div>
               }
+
+              <!-- Fixture y Registro de Ganadores en Vivo -->
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-white">📅 Fixture y Ganadores</h3>
+                  <button
+                    type="button"
+                    (click)="generarFixture()"
+                    class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700"
+                  >
+                    {{ torneoConfig().encuentros.length > 0 ? 'Regenerar fixture' : 'Generar fixture' }}
+                  </button>
+                </div>
+
+                @if (torneoConfig().encuentros.length === 0) {
+                  <p class="text-xs text-slate-400">
+                    Presiona "Generar fixture" para crear los cruces con horarios desde {{ formatearHora(p.fecha_hora) }}.
+                  </p>
+                } @else {
+                  <ul class="space-y-2.5">
+                    @for (enc of torneoConfig().encuentros; track enc.id; let idx = $index) {
+                      <li class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+                        <div class="mb-2 flex items-center justify-between text-[11px] text-slate-400">
+                          <span class="font-semibold text-emerald-400">
+                            ⏰ {{ calcularHoraEncuentro(p.fecha_hora, idx) }}
+                          </span>
+                          @if (enc.grupo) {
+                            <span class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                              Grupo {{ enc.grupo }}
+                            </span>
+                          }
+                        </div>
+
+                        <div class="grid grid-cols-3 items-center gap-1.5">
+                          <button
+                            type="button"
+                            (click)="registrarGanador(enc.id, enc.equipoA)"
+                            [class]="
+                              enc.ganador === enc.equipoA
+                                ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
+                                : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
+                            "
+                          >
+                            Eq. {{ enc.equipoA }}
+                          </button>
+
+                          <button
+                            type="button"
+                            (click)="registrarGanador(enc.id, 'EMPATE')"
+                            [class]="
+                              enc.ganador === 'EMPATE'
+                                ? 'rounded-lg bg-amber-400 px-2 py-1.5 text-[11px] font-bold text-slate-950'
+                                : 'rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white'
+                            "
+                          >
+                            Empate
+                          </button>
+
+                          <button
+                            type="button"
+                            (click)="registrarGanador(enc.id, enc.equipoB)"
+                            [class]="
+                              enc.ganador === enc.equipoB
+                                ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
+                                : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
+                            "
+                          >
+                            Eq. {{ enc.equipoB }}
+                          </button>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+
+                  <!-- Cuadro resumen de ganadores -->
+                  @if (tablaGanadores().length > 0) {
+                    <div class="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                      <h4 class="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                        🏆 Cuadro de Ganadores
+                      </h4>
+                      <div class="space-y-1">
+                        @for (fila of tablaGanadores(); track fila.equipo; let pos = $index) {
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="font-medium text-white">
+                              {{ pos === 0 && fila.ganados > 0 ? '🥇' : pos + 1 + '.' }} Equipo {{ fila.equipo }}
+                            </span>
+                            <span class="text-slate-300">
+                              {{ fila.ganados }}G • {{ fila.empatados }}E ({{ fila.jugados }} PJ)
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
             }
           </section>
         }
@@ -470,8 +667,8 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly accionCargando = signal(false);
   readonly errorMsg = signal<string | null>(null);
   readonly pestanaActiva = signal<Pestana>('lista');
-  readonly modalidad = signal<Modalidad>('triangular');
   readonly copiado = signal<'enlace' | 'equipos' | null>(null);
+  readonly torneoConfig = signal<TorneoConfig>({ ...DEFAULT_TORNEO_CONFIG });
 
   // Formulario de inscripción
   readonly nuevoNombre = signal('');
@@ -513,37 +710,64 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     }
     return Array.from(mapa.entries())
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([codigo, lista]) => ({
-        codigo,
-        jugadores: lista,
-        nivelTotal: lista.reduce((acc, j) => acc + j.nivel, 0),
-      }));
+      .map(([codigo, lista]) => {
+        const nivelTotal = lista.reduce((acc, j) => acc + j.nivel, 0);
+        return {
+          codigo,
+          jugadores: lista,
+          nivelTotal,
+          nivelPromedio: lista.length > 0 ? nivelTotal / lista.length : 0,
+          arqueros: lista.filter((j) => j.es_arquero).length,
+        };
+      });
   });
 
   readonly comodines = computed(() =>
     this.jugadores().filter((j) => j.equipo === 'COMODIN')
   );
 
-  readonly fixtureSugerido = computed(() => {
-    const eqs = this.equiposFormados().map((e) => `Equipo ${e.codigo}`);
-    if (eqs.length < 2) return 'Se necesitan al menos 2 equipos.';
+  readonly opcionesDestino = computed(() => [
+    ...this.equiposFormados().map((e) => e.codigo),
+    'COMODIN',
+  ]);
 
-    if (this.modalidad() === 'triangular') {
-      const espera = eqs.slice(2).join(', ');
-      return espera
-        ? `Inicia ${eqs[0]} vs ${eqs[1]}. Espera: ${espera} (el ganador queda o rotan cada partido).`
-        : `Partido único: ${eqs[0]} vs ${eqs[1]}.`;
-    }
+  readonly gruposDisponibles = computed(() => {
+    const letras = 'ABCD';
+    const n = Math.min(4, Math.max(2, this.torneoConfig().cantidadGrupos));
+    return Array.from({ length: n }, (_, i) => letras[i]);
+  });
 
-    const llaves: string[] = [];
-    for (let i = 0; i < eqs.length; i += 2) {
-      if (i + 1 < eqs.length) {
-        llaves.push(`Llave ${Math.floor(i / 2) + 1}: ${eqs[i]} vs ${eqs[i + 1]}`);
-      } else {
-        llaves.push(`${eqs[i]} pasa directo (Bye)`);
+  readonly tablaGanadores = computed<TablaPosicion[]>(() => {
+    const encuentros = this.torneoConfig().encuentros;
+    if (encuentros.length === 0) return [];
+
+    const stats = new Map<string, TablaPosicion>();
+    const ensure = (eq: string) => {
+      if (!stats.has(eq)) {
+        stats.set(eq, { equipo: eq, ganados: 0, empatados: 0, jugados: 0 });
+      }
+      return stats.get(eq)!;
+    };
+
+    for (const enc of encuentros) {
+      const a = ensure(enc.equipoA);
+      const b = ensure(enc.equipoB);
+      if (!enc.ganador) continue;
+      a.jugados++;
+      b.jugados++;
+      if (enc.ganador === 'EMPATE') {
+        a.empatados++;
+        b.empatados++;
+      } else if (enc.ganador === enc.equipoA) {
+        a.ganados++;
+      } else if (enc.ganador === enc.equipoB) {
+        b.ganados++;
       }
     }
-    return llaves.join(' • ');
+
+    return Array.from(stats.values()).sort(
+      (x, y) => y.ganados - x.ganados || y.empatados - x.empatados || x.equipo.localeCompare(y.equipo)
+    );
   });
 
   readonly jugadoresCaja = computed(() => {
@@ -594,6 +818,10 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       }
 
       this.partido.set(partido);
+      if (partido.torneo_config) {
+        this.torneoConfig.set({ ...DEFAULT_TORNEO_CONFIG, ...partido.torneo_config });
+      }
+
       this.supabase.guardarPartidoReciente({
         codigo: partido.codigo,
         titulo: partido.titulo,
@@ -632,9 +860,141 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       const actualizado = await this.supabase.obtenerPartidoPorCodigo(codigo);
       if (actualizado) {
         this.partido.set(actualizado);
+        if (actualizado.torneo_config) {
+          this.torneoConfig.set({ ...DEFAULT_TORNEO_CONFIG, ...actualizado.torneo_config });
+        }
       }
     } catch {
       // Silencioso en refresco realtime
+    }
+  }
+
+  private async guardarTorneoConfig(nueva: TorneoConfig): Promise<void> {
+    const p = this.partido();
+    this.torneoConfig.set(nueva);
+    if (!p) return;
+    try {
+      await this.supabase.actualizarTorneoConfig(p.id, nueva);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la configuración.';
+      this.errorMsg.set(msg);
+    }
+  }
+
+  cambiarModalidad(modalidad: Modalidad): void {
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), modalidad });
+  }
+
+  cambiarDuracion(minutos: number): void {
+    const duracionMinutos = Math.max(5, Math.min(60, minutos || 10));
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), duracionMinutos });
+  }
+
+  toggleGrupos(gruposActivos: boolean): void {
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), gruposActivos });
+  }
+
+  cambiarCantidadGrupos(cantidadGrupos: number): void {
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), cantidadGrupos });
+  }
+
+  asignarEquipoAGrupo(equipo: string, grupo: string): void {
+    const actual = this.torneoConfig();
+    void this.guardarTorneoConfig({
+      ...actual,
+      asignacionGrupos: { ...actual.asignacionGrupos, [equipo]: grupo },
+    });
+  }
+
+  autoAsignarGrupos(): void {
+    const grupos = this.gruposDisponibles();
+    const asignacionGrupos: Record<string, string> = {};
+    this.equiposFormados().forEach((eq, idx) => {
+      asignacionGrupos[eq.codigo] = grupos[idx % grupos.length];
+    });
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), asignacionGrupos });
+  }
+
+  generarFixture(): void {
+    const eqs = this.equiposFormados().map((e) => e.codigo);
+    if (eqs.length < 2) return;
+
+    const cfg = this.torneoConfig();
+    const encuentros: Encuentro[] = [];
+    let counter = 1;
+
+    if (cfg.gruposActivos) {
+      for (const g of this.gruposDisponibles()) {
+        const delGrupo = eqs.filter((e) => (cfg.asignacionGrupos[e] ?? 'A') === g);
+        for (let i = 0; i < delGrupo.length; i++) {
+          for (let j = i + 1; j < delGrupo.length; j++) {
+            encuentros.push({
+              id: `enc-${counter++}`,
+              equipoA: delGrupo[i],
+              equipoB: delGrupo[j],
+              grupo: g,
+              ganador: null,
+            });
+          }
+        }
+      }
+    } else if (cfg.modalidad === 'eliminatorias') {
+      for (let i = 0; i + 1 < eqs.length; i += 2) {
+        encuentros.push({
+          id: `enc-${counter++}`,
+          equipoA: eqs[i],
+          equipoB: eqs[i + 1],
+          ganador: null,
+        });
+      }
+    } else {
+      for (let i = 0; i < eqs.length; i++) {
+        for (let j = i + 1; j < eqs.length; j++) {
+          encuentros.push({
+            id: `enc-${counter++}`,
+            equipoA: eqs[i],
+            equipoB: eqs[j],
+            ganador: null,
+          });
+        }
+      }
+    }
+
+    void this.guardarTorneoConfig({ ...cfg, encuentros });
+  }
+
+  registrarGanador(encuentroId: string, ganador: string): void {
+    const cfg = this.torneoConfig();
+    const encuentros = cfg.encuentros.map((e) =>
+      e.id === encuentroId ? { ...e, ganador: e.ganador === ganador ? null : ganador } : e
+    );
+    void this.guardarTorneoConfig({ ...cfg, encuentros });
+  }
+
+  calcularHoraEncuentro(fechaIso: string, indice: number): string {
+    const inicio = new Date(fechaIso).getTime();
+    const offsetMs = indice * this.torneoConfig().duracionMinutos * 60_000;
+    return new Date(inicio + offsetMs).toLocaleTimeString('es-PE', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  async moverJugador(jugador: Jugador, nuevoEquipo: string): Promise<void> {
+    if (jugador.equipo === nuevoEquipo) return;
+    this.accionCargando.set(true);
+    this.errorMsg.set(null);
+
+    try {
+      await this.supabase.actualizarEquipos([{ id: jugador.id, equipo: nuevoEquipo }]);
+      this.jugadores.update((prev) =>
+        prev.map((j) => (j.id === jugador.id ? { ...j, equipo: nuevoEquipo } : j))
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo mover al jugador.';
+      this.errorMsg.set(msg);
+    } finally {
+      this.accionCargando.set(false);
     }
   }
 
@@ -822,12 +1182,17 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     if (!p) return;
 
     const modLabel =
-      this.modalidad() === 'triangular' ? 'Triangular / Rotación' : 'Eliminatorias (Relámpago)';
+      this.torneoConfig().modalidad === 'triangular'
+        ? 'Triangular / Rotación'
+        : 'Eliminatorias';
     const bloques = this.equiposFormados().map((eq) => {
       const miembros = eq.jugadores.map(
         (j) => `- ${j.nombre}${j.es_arquero ? ' 🧤' : ''}`
       );
-      return [`*Equipo ${eq.codigo}*`, ...miembros].join('\n');
+      const grupoTag = this.torneoConfig().gruposActivos
+        ? ` (Grupo ${this.torneoConfig().asignacionGrupos[eq.codigo] ?? 'A'})`
+        : '';
+      return [`*Equipo ${eq.codigo}${grupoTag}*`, ...miembros].join('\n');
     });
 
     const partes = [
@@ -855,6 +1220,13 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       weekday: 'short',
       day: '2-digit',
       month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  formatearHora(iso: string): string {
+    return new Date(iso).toLocaleTimeString('es-PE', {
       hour: '2-digit',
       minute: '2-digit',
     });
