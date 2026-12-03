@@ -44,6 +44,7 @@ export interface TorneoConfig {
   duracionMinutos: number;
   gruposActivos: boolean;
   cantidadGrupos: number;
+  clasificadosPorGrupo?: 1 | 2;
   asignacionGrupos: Record<string, string>;
   encuentros: Encuentro[];
   tarjetas?: TarjetaRegistro[];
