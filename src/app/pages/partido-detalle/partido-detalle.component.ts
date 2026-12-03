@@ -57,6 +57,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
   gruposActivos: false,
   cantidadGrupos: 2,
   clasificadosPorGrupo: 1,
+  criterioDesempate: 'dg_gf',
   asignacionGrupos: {},
   encuentros: [],
   tarjetas: [],
@@ -430,6 +431,18 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                     >
                       <option [value]="1">1 por grupo (solo ganadores)</option>
                       <option [value]="2">2 por grupo (1.º y 2.º)</option>
+                    </select>
+                  </label>
+
+                  <label class="flex items-center justify-between gap-2 text-slate-300">
+                    <span>Desempate (capitanes):</span>
+                    <select
+                      [ngModel]="torneoConfig().criterioDesempate ?? 'dg_gf'"
+                      (ngModelChange)="cambiarCriterioDesempate($event)"
+                      class="max-w-[210px] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    >
+                      <option value="dg_gf">PTS → DG → GF (igualdad total)</option>
+                      <option value="solo_puntos">Desempate ante cualquier empate en PTS</option>
                     </select>
                   </label>
                 </div>
@@ -1396,13 +1409,10 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       if (tabla.length > cant) {
         const corte = tabla[cant - 1];
         const siguiente = tabla[cant];
-        if (
-          corte.pts === siguiente.pts &&
-          corte.dg === siguiente.dg &&
-          corte.gf === siguiente.gf
-        ) {
+        const criterio = cfg.criterioDesempate ?? 'dg_gf';
+        if (this.sonEmpatadosEnCorte(corte, siguiente, criterio)) {
           const empatados = tabla
-            .filter((t) => t.pts === corte.pts && t.dg === corte.dg && t.gf === corte.gf)
+            .filter((t) => this.sonEmpatadosEnCorte(t, corte, criterio))
             .map((t) => `Eq. ${t.equipo}`);
           res.push({ grupo: g, equipos: [], empatePendiente: empatados });
           continue;
@@ -1553,6 +1563,26 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       cfg.encuentros = this.procesarProgresionGrupos(cfg.encuentros, cfg, true);
     }
     void this.guardarTorneoConfig(cfg);
+  }
+
+  cambiarCriterioDesempate(criterio: 'dg_gf' | 'solo_puntos'): void {
+    const cfg: TorneoConfig = { ...this.torneoConfig(), criterioDesempate: criterio };
+    if (cfg.gruposActivos && cfg.encuentros.length > 0) {
+      const sinDesempatesPrevios = cfg.encuentros.filter((e) => e.etapa !== 'Desempate');
+      cfg.encuentros = this.procesarProgresionGrupos(sinDesempatesPrevios, cfg, true);
+    }
+    void this.guardarTorneoConfig(cfg);
+  }
+
+  private sonEmpatadosEnCorte(
+    a: TablaPosicion,
+    b: TablaPosicion,
+    criterio: 'dg_gf' | 'solo_puntos'
+  ): boolean {
+    if (criterio === 'solo_puntos') {
+      return a.pts === b.pts;
+    }
+    return a.pts === b.pts && a.dg === b.dg && a.gf === b.gf;
   }
 
   asignarEquipoAGrupo(equipo: string, grupo: string): void {
@@ -1744,13 +1774,10 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       if (tabla.length > clasificadosPorGrupo) {
         const corte = tabla[clasificadosPorGrupo - 1];
         const siguiente = tabla[clasificadosPorGrupo];
-        if (
-          corte.pts === siguiente.pts &&
-          corte.dg === siguiente.dg &&
-          corte.gf === siguiente.gf
-        ) {
+        const criterio = cfg.criterioDesempate ?? 'dg_gf';
+        if (this.sonEmpatadosEnCorte(corte, siguiente, criterio)) {
           const empatados = tabla
-            .filter((t) => t.pts === corte.pts && t.dg === corte.dg && t.gf === corte.gf)
+            .filter((t) => this.sonEmpatadosEnCorte(t, corte, criterio))
             .map((t) => t.equipo);
 
           const yaTieneDesempate = delGrupo.some((e) => e.etapa === 'Desempate');

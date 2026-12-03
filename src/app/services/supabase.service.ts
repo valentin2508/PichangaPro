@@ -45,6 +45,7 @@ export interface TorneoConfig {
   gruposActivos: boolean;
   cantidadGrupos: number;
   clasificadosPorGrupo?: 1 | 2;
+  criterioDesempate?: 'dg_gf' | 'solo_puntos';
   asignacionGrupos: Record<string, string>;
   encuentros: Encuentro[];
   tarjetas?: TarjetaRegistro[];
