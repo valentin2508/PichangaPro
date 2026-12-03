@@ -1814,13 +1814,52 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
   registrarGanador(encuentroId: string, ganador: string): void {
     const cfg = this.torneoConfig();
+    const actual = cfg.encuentros.find((e) => e.id === encuentroId);
+    if (!actual) return;
+
+    const desmarcando = actual.ganador === ganador;
+    const requiereMarcador =
+      cfg.modalidad === 'puntos' ||
+      actual.golesA !== null && actual.golesA !== undefined ||
+      actual.golesB !== null && actual.golesB !== undefined;
+
+    if (!desmarcando && requiereMarcador) {
+      const gA = actual.golesA ?? 0;
+      const gB = actual.golesB ?? 0;
+
+      if (ganador === 'EMPATE') {
+        if (gA !== gB) {
+          this.errorMsg.set(
+            `Para marcar Empate, ambos equipos deben tener los mismos goles (actualmente ${gA} - ${gB}).`
+          );
+          return;
+        }
+      } else if (ganador === actual.equipoA && gA <= gB) {
+        this.errorMsg.set(
+          `Para marcar ganador a Eq. ${actual.equipoA}, registra primero sus goles mayores que los del rival (${gA} - ${gB}).`
+        );
+        return;
+      } else if (ganador === actual.equipoB && gB <= gA) {
+        this.errorMsg.set(
+          `Para marcar ganador a Eq. ${actual.equipoB}, registra primero sus goles mayores que los del rival (${gA} - ${gB}).`
+        );
+        return;
+      }
+    }
+
+    this.errorMsg.set(null);
     let rondaEditada: number | undefined;
     let editadoEnGrupo = false;
     let encuentros = cfg.encuentros.map((e) => {
       if (e.id !== encuentroId) return e;
       editadoEnGrupo = !!e.grupo;
       rondaEditada = e.ronda ?? 1;
-      return { ...e, ganador: e.ganador === ganador ? null : ganador };
+      const nuevoGanador = desmarcando ? null : ganador;
+      const golesA =
+        nuevoGanador === 'EMPATE' && e.golesA == null && e.golesB == null ? 0 : e.golesA;
+      const golesB =
+        nuevoGanador === 'EMPATE' && e.golesA == null && e.golesB == null ? 0 : e.golesB;
+      return { ...e, golesA, golesB, ganador: nuevoGanador };
     });
 
     if (cfg.gruposActivos) {
