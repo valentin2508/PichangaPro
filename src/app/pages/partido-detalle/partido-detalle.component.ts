@@ -585,6 +585,11 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                                 {{ enc.etapa }}
                               </span>
                             }
+                            @if (enc.etapa === 'Desempate' && !enc.ganador) {
+                              <span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                                ⏳ Pendiente
+                              </span>
+                            }
                             <span class="font-semibold text-emerald-400">
                               ⏰ {{ enc.fechaHora ? formatearFecha(enc.fechaHora) : calcularHoraEncuentro(p.fecha_hora, idx) }}
                             </span>
@@ -1699,6 +1704,13 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
     if (nuevosDesempates.length > 0) {
       return [...partidosGrupo, ...nuevosDesempates];
+    }
+
+    const hayDesempatePendiente = partidosGrupo.some(
+      (e) => e.etapa === 'Desempate' && !e.ganador
+    );
+    if (hayDesempatePendiente) {
+      return partidosGrupo;
     }
 
     const ordenados: string[] = [];
