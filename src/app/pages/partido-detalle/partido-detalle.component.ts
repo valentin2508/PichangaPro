@@ -563,9 +563,17 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                     @for (enc of torneoConfig().encuentros; track enc.id; let idx = $index) {
                       <li class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
                         <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                          <span class="font-semibold text-emerald-400">
-                            ⏰ {{ enc.fechaHora ? formatearFecha(enc.fechaHora) : calcularHoraEncuentro(p.fecha_hora, idx) }}
-                          </span>
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-mono text-slate-500">#{{ idx + 1 }}</span>
+                            @if (enc.etapa) {
+                              <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                {{ enc.etapa }}
+                              </span>
+                            }
+                            <span class="font-semibold text-emerald-400">
+                              ⏰ {{ enc.fechaHora ? formatearFecha(enc.fechaHora) : calcularHoraEncuentro(p.fecha_hora, idx) }}
+                            </span>
+                          </div>
                           <div class="flex items-center gap-1.5">
                             @if (enc.grupo) {
                               <span class="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
@@ -644,6 +652,12 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                       </li>
                     }
                   </ul>
+
+                  @if (campeonEliminatorias(); as camp) {
+                    <div class="rounded-xl bg-emerald-500/20 px-3 py-2 text-center text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/40">
+                      🏆 Campeón del Torneo: Equipo {{ camp }}
+                    </div>
+                  }
 
                   <!-- Tabla de Posiciones / Cuadro de Ganadores -->
                   @for (grupoTabla of tablasPorGrupo(); track grupoTabla.titulo) {
@@ -1292,6 +1306,17 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     () => this.jugadoresCaja().filter((j) => j.pagado).length
   );
 
+  readonly campeonEliminatorias = computed(() => {
+    const cfg = this.torneoConfig();
+    if (cfg.modalidad !== 'eliminatorias' || cfg.encuentros.length === 0) return null;
+    const maxRonda = Math.max(...cfg.encuentros.map((e) => e.ronda ?? 1));
+    const ultimos = cfg.encuentros.filter((e) => (e.ronda ?? 1) === maxRonda);
+    if (ultimos.length === 1 && ultimos[0].ganador && ultimos[0].ganador !== 'EMPATE') {
+      return ultimos[0].ganador;
+    }
+    return null;
+  });
+
   async ngOnInit(): Promise<void> {
     const codigo = this.route.snapshot.paramMap.get('codigo') ?? '';
     if (!codigo) {
@@ -1445,12 +1470,17 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
         }
       }
     } else if (cfg.modalidad === 'eliminatorias') {
-      for (let i = 0; i + 1 < eqs.length; i += 2) {
+      const etapa = this.etapaPorCantidad(eqs.length);
+      for (let i = 0; i < eqs.length; i += 2) {
+        const a = eqs[i];
+        const b = eqs[i + 1] ?? 'BYE';
         encuentros.push({
-          id: `enc-${counter++}`,
-          equipoA: eqs[i],
-          equipoB: eqs[i + 1],
-          ganador: null,
+          id: `enc-r1-${counter++}`,
+          equipoA: a,
+          equipoB: b,
+          ronda: 1,
+          etapa,
+          ganador: b === 'BYE' ? a : null,
         });
       }
     } else {
@@ -1469,19 +1499,79 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     void this.guardarTorneoConfig({ ...cfg, encuentros });
   }
 
+  private etapaPorCantidad(cantidadEquipos: number): string {
+    if (cantidadEquipos <= 2) return 'Final';
+    if (cantidadEquipos <= 4) return 'Semifinal';
+    if (cantidadEquipos <= 8) return 'Cuartos de final';
+    if (cantidadEquipos <= 16) return 'Octavos de final';
+    return '16avos de final';
+  }
+
+  private procesarProgresionEliminatorias(
+    encuentros: Encuentro[],
+    rondaEditada?: number
+  ): Encuentro[] {
+    let lista =
+      rondaEditada !== undefined
+        ? encuentros.filter((e) => (e.ronda ?? 1) <= rondaEditada)
+        : [...encuentros];
+
+    if (lista.length === 0) return lista;
+
+    const maxRonda = Math.max(...lista.map((e) => e.ronda ?? 1));
+    const rondaActual = lista.filter((e) => (e.ronda ?? 1) === maxRonda);
+
+    if (rondaActual.length <= 1) return lista;
+
+    const todosResueltos = rondaActual.every(
+      (e) => e.ganador && e.ganador !== 'EMPATE'
+    );
+    if (!todosResueltos) return lista;
+
+    const ganadores = rondaActual.map((e) => e.ganador!);
+    const siguienteRonda = maxRonda + 1;
+    const etapa = this.etapaPorCantidad(ganadores.length);
+    const nuevos: Encuentro[] = [];
+
+    for (let i = 0; i < ganadores.length; i += 2) {
+      const a = ganadores[i];
+      const b = ganadores[i + 1] ?? 'BYE';
+      nuevos.push({
+        id: `enc-r${siguienteRonda}-${i / 2 + 1}`,
+        equipoA: a,
+        equipoB: b,
+        ronda: siguienteRonda,
+        etapa,
+        ganador: b === 'BYE' ? a : null,
+      });
+    }
+
+    return [...lista, ...nuevos];
+  }
+
   registrarGanador(encuentroId: string, ganador: string): void {
     const cfg = this.torneoConfig();
-    const encuentros = cfg.encuentros.map((e) =>
-      e.id === encuentroId ? { ...e, ganador: e.ganador === ganador ? null : ganador } : e
-    );
+    let rondaEditada: number | undefined;
+    let encuentros = cfg.encuentros.map((e) => {
+      if (e.id !== encuentroId) return e;
+      rondaEditada = e.ronda ?? 1;
+      return { ...e, ganador: e.ganador === ganador ? null : ganador };
+    });
+
+    if (cfg.modalidad === 'eliminatorias') {
+      encuentros = this.procesarProgresionEliminatorias(encuentros, rondaEditada);
+    }
+
     void this.guardarTorneoConfig({ ...cfg, encuentros });
   }
 
   actualizarGoles(encuentroId: string, lado: 'A' | 'B', valor: number | string): void {
     const cfg = this.torneoConfig();
     const num = valor === '' || valor === null ? null : Math.max(0, Number(valor));
-    const encuentros = cfg.encuentros.map((e) => {
+    let rondaEditada: number | undefined;
+    let encuentros = cfg.encuentros.map((e) => {
       if (e.id !== encuentroId) return e;
+      rondaEditada = e.ronda ?? 1;
       const golesA = lado === 'A' ? num : (e.golesA ?? null);
       const golesB = lado === 'B' ? num : (e.golesB ?? null);
       let ganador = e.ganador ?? null;
@@ -1490,6 +1580,11 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       }
       return { ...e, golesA, golesB, ganador };
     });
+
+    if (cfg.modalidad === 'eliminatorias') {
+      encuentros = this.procesarProgresionEliminatorias(encuentros, rondaEditada);
+    }
+
     void this.guardarTorneoConfig({ ...cfg, encuentros });
   }
 

@@ -7,6 +7,8 @@ export interface Encuentro {
   equipoA: string;
   equipoB: string;
   grupo?: string;
+  ronda?: number;
+  etapa?: string;
   fechaHora?: string | null;
   golesA?: number | null;
   golesB?: number | null;
