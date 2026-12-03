@@ -7,16 +7,32 @@ export interface Encuentro {
   equipoA: string;
   equipoB: string;
   grupo?: string;
+  golesA?: number | null;
+  golesB?: number | null;
   ganador?: string | null;
 }
 
+export interface TarjetaRegistro {
+  id: string;
+  jugadorId: string;
+  tipo: 'amarilla' | 'roja';
+  createdAt: string;
+}
+
+export interface ReglasDisciplina {
+  amarillasParaSuspension: number;
+  rojasParaSuspension: number;
+}
+
 export interface TorneoConfig {
-  modalidad: 'triangular' | 'eliminatorias';
+  modalidad: 'triangular' | 'eliminatorias' | 'puntos';
   duracionMinutos: number;
   gruposActivos: boolean;
   cantidadGrupos: number;
   asignacionGrupos: Record<string, string>;
   encuentros: Encuentro[];
+  tarjetas?: TarjetaRegistro[];
+  reglasDisciplina?: ReglasDisciplina;
 }
 
 export interface Partido {

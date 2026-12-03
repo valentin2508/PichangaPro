@@ -7,12 +7,14 @@ import {
   Encuentro,
   Jugador,
   Partido,
+  ReglasDisciplina,
   SupabaseService,
+  TarjetaRegistro,
   TorneoConfig,
 } from '../../services/supabase.service';
 
 type Pestana = 'lista' | 'equipos' | 'caja';
-type Modalidad = 'triangular' | 'eliminatorias';
+type Modalidad = 'triangular' | 'eliminatorias' | 'puntos';
 
 interface EquipoGrupo {
   codigo: string;
@@ -24,10 +26,27 @@ interface EquipoGrupo {
 
 interface TablaPosicion {
   equipo: string;
-  ganados: number;
-  empatados: number;
-  jugados: number;
+  pj: number;
+  pg: number;
+  pe: number;
+  pp: number;
+  gf: number;
+  gc: number;
+  dg: number;
+  pts: number;
 }
+
+interface ResumenDisciplina {
+  jugador: Jugador;
+  amarillas: number;
+  rojas: number;
+  partidosSuspendido: number;
+}
+
+const DEFAULT_REGLAS_DISCIPLINA: ReglasDisciplina = {
+  amarillasParaSuspension: 2,
+  rojasParaSuspension: 1,
+};
 
 const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
   modalidad: 'triangular',
@@ -36,6 +55,8 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
   cantidadGrupos: 2,
   asignacionGrupos: {},
   encuentros: [],
+  tarjetas: [],
+  reglasDisciplina: { ...DEFAULT_REGLAS_DISCIPLINA },
 };
 
 @Component({
@@ -272,28 +293,39 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
           <section class="space-y-4">
             <!-- Configuración de modalidad, duración y grupos -->
             <div class="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   (click)="cambiarModalidad('triangular')"
                   [class]="
                     torneoConfig().modalidad === 'triangular'
-                      ? 'rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
-                      : 'rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-400 hover:text-white'
+                      ? 'rounded-xl bg-emerald-500/20 px-2 py-2 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
+                      : 'rounded-xl border border-slate-800 bg-slate-950 px-2 py-2 text-[11px] font-medium text-slate-400 hover:text-white'
                   "
                 >
-                  🔄 Triangular / Rotación
+                  🔄 Triangular
                 </button>
                 <button
                   type="button"
                   (click)="cambiarModalidad('eliminatorias')"
                   [class]="
                     torneoConfig().modalidad === 'eliminatorias'
-                      ? 'rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
-                      : 'rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-400 hover:text-white'
+                      ? 'rounded-xl bg-emerald-500/20 px-2 py-2 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
+                      : 'rounded-xl border border-slate-800 bg-slate-950 px-2 py-2 text-[11px] font-medium text-slate-400 hover:text-white'
                   "
                 >
                   🏆 Eliminatorias
+                </button>
+                <button
+                  type="button"
+                  (click)="cambiarModalidad('puntos')"
+                  [class]="
+                    torneoConfig().modalidad === 'puntos'
+                      ? 'rounded-xl bg-emerald-500/20 px-2 py-2 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/50'
+                      : 'rounded-xl border border-slate-800 bg-slate-950 px-2 py-2 text-[11px] font-medium text-slate-400 hover:text-white'
+                  "
+                >
+                  📊 Por Puntos
                 </button>
               </div>
 
@@ -405,6 +437,14 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                               <span>🧤</span>
                             }
                             <span class="text-slate-500">(N{{ j.nivel }})</span>
+                            @if (estaSuspendido(j.id)) {
+                              <span
+                                class="ml-1 rounded bg-rose-500/20 px-1 py-0.5 text-[10px] font-semibold text-rose-300"
+                                title="Jugador suspendido para el próximo encuentro"
+                              >
+                                🚫 Susp.
+                              </span>
+                            }
                           </span>
                           <select
                             [ngModel]="j.equipo"
@@ -491,6 +531,28 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                           }
                         </div>
 
+                        <div class="mb-2 flex items-center justify-center gap-2">
+                          <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoA }}</span>
+                          <input
+                            type="number"
+                            min="0"
+                            [ngModel]="enc.golesA ?? ''"
+                            (ngModelChange)="actualizarGoles(enc.id, 'A', $event)"
+                            placeholder="0"
+                            class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                          />
+                          <span class="text-xs text-slate-500">-</span>
+                          <input
+                            type="number"
+                            min="0"
+                            [ngModel]="enc.golesB ?? ''"
+                            (ngModelChange)="actualizarGoles(enc.id, 'B', $event)"
+                            placeholder="0"
+                            class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                          />
+                          <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoB }}</span>
+                        </div>
+
                         <div class="grid grid-cols-3 items-center gap-1.5">
                           <button
                             type="button"
@@ -532,26 +594,138 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                     }
                   </ul>
 
-                  <!-- Cuadro resumen de ganadores -->
-                  @if (tablaGanadores().length > 0) {
-                    <div class="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                  <!-- Tabla de Posiciones / Cuadro de Ganadores -->
+                  @for (grupoTabla of tablasPorGrupo(); track grupoTabla.titulo) {
+                    <div class="mt-3 overflow-x-auto rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
                       <h4 class="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                        🏆 Cuadro de Ganadores
+                        🏆 {{ grupoTabla.titulo }}
                       </h4>
-                      <div class="space-y-1">
-                        @for (fila of tablaGanadores(); track fila.equipo; let pos = $index) {
-                          <div class="flex items-center justify-between text-xs">
-                            <span class="font-medium text-white">
-                              {{ pos === 0 && fila.ganados > 0 ? '🥇' : pos + 1 + '.' }} Equipo {{ fila.equipo }}
-                            </span>
-                            <span class="text-slate-300">
-                              {{ fila.ganados }}G • {{ fila.empatados }}E ({{ fila.jugados }} PJ)
-                            </span>
-                          </div>
-                        }
-                      </div>
+                      <table class="w-full text-left text-[11px]">
+                        <thead>
+                          <tr class="border-b border-slate-800 text-slate-400">
+                            <th class="py-1 pr-2">#</th>
+                            <th class="py-1 pr-2">Eq.</th>
+                            <th class="py-1 px-1 text-center">PJ</th>
+                            <th class="py-1 px-1 text-center">PG</th>
+                            <th class="py-1 px-1 text-center">PE</th>
+                            <th class="py-1 px-1 text-center">PP</th>
+                            <th class="py-1 px-1 text-center">GF</th>
+                            <th class="py-1 px-1 text-center">GC</th>
+                            <th class="py-1 px-1 text-center">DG</th>
+                            <th class="py-1 pl-1 text-right font-bold text-emerald-300">PTS</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                          @for (fila of grupoTabla.filas; track fila.equipo; let pos = $index) {
+                            <tr>
+                              <td class="py-1.5 pr-2 text-slate-400">
+                                {{ pos === 0 && fila.pts > 0 ? '🥇' : pos + 1 }}
+                              </td>
+                              <td class="py-1.5 pr-2 font-semibold text-white">Eq. {{ fila.equipo }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pj }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pg }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pe }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pp }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.gf }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.gc }}</td>
+                              <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.dg }}</td>
+                              <td class="py-1.5 pl-1 text-right font-bold text-emerald-400">{{ fila.pts }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
                     </div>
                   }
+                }
+              </div>
+
+              <!-- Panel de Disciplina / Sanciones -->
+              <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white">🟨🟥 Disciplina y Sanciones</h3>
+
+                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                  <label class="flex items-center gap-1.5">
+                    <span>🟨 p/ susp.:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      [ngModel]="reglasDisciplina().amarillasParaSuspension"
+                      (ngModelChange)="cambiarReglaDisciplina('amarillas', +$event)"
+                      class="w-12 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-1 text-center text-xs text-white"
+                    />
+                  </label>
+                  <label class="flex items-center gap-1.5">
+                    <span>🟥 p/ susp.:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5"
+                      [ngModel]="reglasDisciplina().rojasParaSuspension"
+                      (ngModelChange)="cambiarReglaDisciplina('rojas', +$event)"
+                      class="w-12 rounded-lg border border-slate-700 bg-slate-950 px-1.5 py-1 text-center text-xs text-white"
+                    />
+                  </label>
+                </div>
+
+                <div class="flex gap-2">
+                  <select
+                    [ngModel]="jugadorTarjetaId()"
+                    (ngModelChange)="jugadorTarjetaId.set($event)"
+                    class="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  >
+                    <option value="">Seleccionar jugador...</option>
+                    @for (j of jugadores(); track j.id) {
+                      <option [value]="j.id">{{ j.nombre }}</option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    (click)="registrarTarjeta('amarilla')"
+                    [disabled]="!jugadorTarjetaId()"
+                    class="rounded-xl bg-amber-400/20 px-3 py-2 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/40 hover:bg-amber-400/30 disabled:opacity-40"
+                  >
+                    + 🟨
+                  </button>
+                  <button
+                    type="button"
+                    (click)="registrarTarjeta('roja')"
+                    [disabled]="!jugadorTarjetaId()"
+                    class="rounded-xl bg-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/40 hover:bg-rose-500/30 disabled:opacity-40"
+                  >
+                    + 🟥
+                  </button>
+                </div>
+
+                @if (resumenDisciplina().length > 0) {
+                  <ul class="divide-y divide-slate-800/70">
+                    @for (item of resumenDisciplina(); track item.jugador.id) {
+                      <li class="flex items-center justify-between py-2 text-xs">
+                        <div>
+                          <span class="font-medium text-white">{{ item.jugador.nombre }}</span>
+                          @if (item.partidosSuspendido > 0) {
+                            <span
+                              class="ml-2 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300"
+                            >
+                              🚫 Suspendido ({{ item.partidosSuspendido }} {{ item.partidosSuspendido === 1 ? 'partido' : 'partidos' }})
+                            </span>
+                          }
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-amber-300">🟨 {{ item.amarillas }}</span>
+                          <span class="text-rose-400">🟥 {{ item.rojas }}</span>
+                          <button
+                            type="button"
+                            (click)="limpiarTarjetasJugador(item.jugador.id)"
+                            class="text-[11px] text-slate-500 hover:text-rose-400"
+                            title="Limpiar tarjetas"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </li>
+                    }
+                  </ul>
                 }
               </div>
             }
@@ -679,6 +853,57 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly adminVerificado = signal(false);
   readonly pinIngresado = signal('');
 
+  // Disciplina
+  readonly jugadorTarjetaId = signal('');
+
+  readonly reglasDisciplina = computed(() => ({
+    ...DEFAULT_REGLAS_DISCIPLINA,
+    ...(this.torneoConfig().reglasDisciplina ?? {}),
+  }));
+
+  readonly resumenDisciplina = computed<ResumenDisciplina[]>(() => {
+    const tarjetas = this.torneoConfig().tarjetas ?? [];
+    if (tarjetas.length === 0) return [];
+
+    const reglas = this.reglasDisciplina();
+    const mapa = new Map<string, { amarillas: number; rojas: number }>();
+
+    for (const t of tarjetas) {
+      const actual = mapa.get(t.jugadorId) ?? { amarillas: 0, rojas: 0 };
+      if (t.tipo === 'amarilla') actual.amarillas++;
+      else actual.rojas++;
+      mapa.set(t.jugadorId, actual);
+    }
+
+    const jugadoresMap = new Map(this.jugadores().map((j) => [j.id, j]));
+    const resultado: ResumenDisciplina[] = [];
+
+    for (const [jugadorId, counts] of mapa.entries()) {
+      const jugador = jugadoresMap.get(jugadorId);
+      if (!jugador) continue;
+      const suspAmarillas = Math.floor(counts.amarillas / Math.max(1, reglas.amarillasParaSuspension));
+      const suspRojas = Math.floor(counts.rojas / Math.max(1, reglas.rojasParaSuspension));
+      resultado.push({
+        jugador,
+        amarillas: counts.amarillas,
+        rojas: counts.rojas,
+        partidosSuspendido: suspAmarillas + suspRojas,
+      });
+    }
+
+    return resultado.sort(
+      (a, b) => b.partidosSuspendido - a.partidosSuspendido || b.rojas - a.rojas || b.amarillas - a.amarillas
+    );
+  });
+
+  readonly suspendidosIds = computed(
+    () => new Set(this.resumenDisciplina().filter((r) => r.partidosSuspendido > 0).map((r) => r.jugador.id))
+  );
+
+  estaSuspendido(jugadorId: string): boolean {
+    return this.suspendidosIds().has(jugadorId);
+  }
+
   readonly tamanoPorEquipo = computed(() => {
     const cupo = this.partido()?.cupo_maximo ?? 12;
     return Math.max(1, Math.floor(cupo / 2));
@@ -737,37 +962,65 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     return Array.from({ length: n }, (_, i) => letras[i]);
   });
 
-  readonly tablaGanadores = computed<TablaPosicion[]>(() => {
+  readonly tablasPorGrupo = computed<{ titulo: string; filas: TablaPosicion[] }[]>(() => {
     const encuentros = this.torneoConfig().encuentros;
     if (encuentros.length === 0) return [];
 
-    const stats = new Map<string, TablaPosicion>();
-    const ensure = (eq: string) => {
-      if (!stats.has(eq)) {
-        stats.set(eq, { equipo: eq, ganados: 0, empatados: 0, jugados: 0 });
+    const calcularTabla = (lista: Encuentro[]): TablaPosicion[] => {
+      const stats = new Map<string, TablaPosicion>();
+      const ensure = (eq: string) => {
+        if (!stats.has(eq)) {
+          stats.set(eq, { equipo: eq, pj: 0, pg: 0, pe: 0, pp: 0, gf: 0, gc: 0, dg: 0, pts: 0 });
+        }
+        return stats.get(eq)!;
+      };
+
+      for (const enc of lista) {
+        const a = ensure(enc.equipoA);
+        const b = ensure(enc.equipoB);
+        if (!enc.ganador) continue;
+
+        const gA = enc.golesA ?? 0;
+        const gB = enc.golesB ?? 0;
+
+        a.pj++;
+        b.pj++;
+        a.gf += gA;
+        a.gc += gB;
+        b.gf += gB;
+        b.gc += gA;
+        a.dg = a.gf - a.gc;
+        b.dg = b.gf - b.gc;
+
+        if (enc.ganador === 'EMPATE') {
+          a.pe++;
+          b.pe++;
+        } else if (enc.ganador === enc.equipoA) {
+          a.pg++;
+          a.pts += 3;
+          b.pp++;
+        } else if (enc.ganador === enc.equipoB) {
+          b.pg++;
+          b.pts += 3;
+          a.pp++;
+        }
       }
-      return stats.get(eq)!;
+
+      return Array.from(stats.values()).sort(
+        (x, y) => y.pts - x.pts || y.dg - x.dg || y.gf - x.gf || x.equipo.localeCompare(y.equipo)
+      );
     };
 
-    for (const enc of encuentros) {
-      const a = ensure(enc.equipoA);
-      const b = ensure(enc.equipoB);
-      if (!enc.ganador) continue;
-      a.jugados++;
-      b.jugados++;
-      if (enc.ganador === 'EMPATE') {
-        a.empatados++;
-        b.empatados++;
-      } else if (enc.ganador === enc.equipoA) {
-        a.ganados++;
-      } else if (enc.ganador === enc.equipoB) {
-        b.ganados++;
-      }
+    if (this.torneoConfig().gruposActivos) {
+      return this.gruposDisponibles()
+        .map((g) => ({
+          titulo: `Tabla Grupo ${g}`,
+          filas: calcularTabla(encuentros.filter((e) => e.grupo === g)),
+        }))
+        .filter((t) => t.filas.length > 0);
     }
 
-    return Array.from(stats.values()).sort(
-      (x, y) => y.ganados - x.ganados || y.empatados - x.empatados || x.equipo.localeCompare(y.equipo)
-    );
+    return [{ titulo: 'Tabla de Posiciones', filas: calcularTabla(encuentros) }];
   });
 
   readonly jugadoresCaja = computed(() => {
@@ -969,6 +1222,54 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       e.id === encuentroId ? { ...e, ganador: e.ganador === ganador ? null : ganador } : e
     );
     void this.guardarTorneoConfig({ ...cfg, encuentros });
+  }
+
+  actualizarGoles(encuentroId: string, lado: 'A' | 'B', valor: number | string): void {
+    const cfg = this.torneoConfig();
+    const num = valor === '' || valor === null ? null : Math.max(0, Number(valor));
+    const encuentros = cfg.encuentros.map((e) => {
+      if (e.id !== encuentroId) return e;
+      const golesA = lado === 'A' ? num : (e.golesA ?? null);
+      const golesB = lado === 'B' ? num : (e.golesB ?? null);
+      let ganador = e.ganador ?? null;
+      if (golesA !== null && golesB !== null) {
+        ganador = golesA > golesB ? e.equipoA : golesB > golesA ? e.equipoB : 'EMPATE';
+      }
+      return { ...e, golesA, golesB, ganador };
+    });
+    void this.guardarTorneoConfig({ ...cfg, encuentros });
+  }
+
+  cambiarReglaDisciplina(tipo: 'amarillas' | 'rojas', valor: number): void {
+    const cfg = this.torneoConfig();
+    const reglas = this.reglasDisciplina();
+    const nuevaRegla: ReglasDisciplina = {
+      ...reglas,
+      amarillasParaSuspension: tipo === 'amarillas' ? Math.max(1, valor || 2) : reglas.amarillasParaSuspension,
+      rojasParaSuspension: tipo === 'rojas' ? Math.max(1, valor || 1) : reglas.rojasParaSuspension,
+    };
+    void this.guardarTorneoConfig({ ...cfg, reglasDisciplina: nuevaRegla });
+  }
+
+  registrarTarjeta(tipo: 'amarilla' | 'roja'): void {
+    const jugadorId = this.jugadorTarjetaId();
+    if (!jugadorId) return;
+
+    const cfg = this.torneoConfig();
+    const nueva: TarjetaRegistro = {
+      id: `tar-${Date.now()}`,
+      jugadorId,
+      tipo,
+      createdAt: new Date().toISOString(),
+    };
+    const tarjetas = [...(cfg.tarjetas ?? []), nueva];
+    void this.guardarTorneoConfig({ ...cfg, tarjetas });
+  }
+
+  limpiarTarjetasJugador(jugadorId: string): void {
+    const cfg = this.torneoConfig();
+    const tarjetas = (cfg.tarjetas ?? []).filter((t) => t.jugadorId !== jugadorId);
+    void this.guardarTorneoConfig({ ...cfg, tarjetas });
   }
 
   calcularHoraEncuentro(fechaIso: string, indice: number): string {
