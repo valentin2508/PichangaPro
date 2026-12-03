@@ -605,65 +605,71 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                           </div>
                         </div>
 
-                        <div class="mb-2 flex items-center justify-center gap-2">
-                          <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoA }}</span>
-                          <input
-                            type="number"
-                            min="0"
-                            [ngModel]="enc.golesA ?? ''"
-                            (ngModelChange)="actualizarGoles(enc.id, 'A', $event)"
-                            placeholder="0"
-                            class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
-                          />
-                          <span class="text-xs text-slate-500">-</span>
-                          <input
-                            type="number"
-                            min="0"
-                            [ngModel]="enc.golesB ?? ''"
-                            (ngModelChange)="actualizarGoles(enc.id, 'B', $event)"
-                            placeholder="0"
-                            class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
-                          />
-                          <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoB }}</span>
-                        </div>
+                        @if (enc.equipoA === 'BYE' || enc.equipoB === 'BYE') {
+                          <div class="rounded-lg bg-emerald-500/10 px-3 py-2 text-center text-xs font-semibold text-emerald-300">
+                            ✅ Eq. {{ enc.equipoA === 'BYE' ? enc.equipoB : enc.equipoA }} — Pasa directo por BYE (sin rival)
+                          </div>
+                        } @else {
+                          <div class="mb-2 flex items-center justify-center gap-2">
+                            <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoA }}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              [ngModel]="enc.golesA ?? ''"
+                              (ngModelChange)="actualizarGoles(enc.id, 'A', $event)"
+                              placeholder="0"
+                              class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                            />
+                            <span class="text-xs text-slate-500">-</span>
+                            <input
+                              type="number"
+                              min="0"
+                              [ngModel]="enc.golesB ?? ''"
+                              (ngModelChange)="actualizarGoles(enc.id, 'B', $event)"
+                              placeholder="0"
+                              class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                            />
+                            <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoB }}</span>
+                          </div>
 
-                        <div class="grid grid-cols-3 items-center gap-1.5">
-                          <button
-                            type="button"
-                            (click)="registrarGanador(enc.id, enc.equipoA)"
-                            [class]="
-                              enc.ganador === enc.equipoA
-                                ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
-                                : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
-                            "
-                          >
-                            Eq. {{ enc.equipoA }}
-                          </button>
+                          <div class="grid grid-cols-3 items-center gap-1.5">
+                            <button
+                              type="button"
+                              (click)="registrarGanador(enc.id, enc.equipoA)"
+                              [class]="
+                                enc.ganador === enc.equipoA
+                                  ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
+                                  : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
+                              "
+                            >
+                              Eq. {{ enc.equipoA }}
+                            </button>
 
-                          <button
-                            type="button"
-                            (click)="registrarGanador(enc.id, 'EMPATE')"
-                            [class]="
-                              enc.ganador === 'EMPATE'
-                                ? 'rounded-lg bg-amber-400 px-2 py-1.5 text-[11px] font-bold text-slate-950'
-                                : 'rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white'
-                            "
-                          >
-                            Empate
-                          </button>
+                            <button
+                              type="button"
+                              (click)="registrarGanador(enc.id, 'EMPATE')"
+                              [class]="
+                                enc.ganador === 'EMPATE'
+                                  ? 'rounded-lg bg-amber-400 px-2 py-1.5 text-[11px] font-bold text-slate-950'
+                                  : 'rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white'
+                              "
+                            >
+                              Empate
+                            </button>
 
-                          <button
-                            type="button"
-                            (click)="registrarGanador(enc.id, enc.equipoB)"
-                            [class]="
-                              enc.ganador === enc.equipoB
-                                ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
-                                : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
-                            "
-                          >
-                            Eq. {{ enc.equipoB }}
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              (click)="registrarGanador(enc.id, enc.equipoB)"
+                              [class]="
+                                enc.ganador === enc.equipoB
+                                  ? 'rounded-lg bg-emerald-500 px-2 py-1.5 text-xs font-bold text-slate-950'
+                                  : 'rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-white hover:border-emerald-500/50'
+                              "
+                            >
+                              Eq. {{ enc.equipoB }}
+                            </button>
+                          </div>
+                        }
                       </li>
                     }
                   </ul>
@@ -1258,6 +1264,7 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       };
 
       for (const enc of lista) {
+        if (enc.equipoA === 'BYE' || enc.equipoB === 'BYE') continue;
         const a = ensure(enc.equipoA);
         const b = ensure(enc.equipoB);
         if (!enc.ganador) continue;
@@ -1589,6 +1596,7 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     };
 
     for (const enc of lista) {
+      if (enc.equipoA === 'BYE' || enc.equipoB === 'BYE') continue;
       const a = ensure(enc.equipoA);
       const b = ensure(enc.equipoB);
       if (!enc.ganador) continue;
