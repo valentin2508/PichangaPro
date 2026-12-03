@@ -1690,8 +1690,8 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       const b = ensure(enc.equipoB);
       if (!enc.ganador) continue;
 
-      const gA = enc.golesA ?? 0;
-      const gB = enc.golesB ?? 0;
+      const gA = Number(enc.golesA ?? 0);
+      const gB = Number(enc.golesB ?? 0);
 
       a.pj++;
       b.pj++;
