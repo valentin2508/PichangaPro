@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import {
   BracketEstado,
+  BracketRonda,
   Encuentro,
   Jugador,
   Partido,
@@ -705,44 +706,48 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
 
                 @if (torneoConfig().bracket; as br) {
                   <div class="overflow-x-auto pb-2">
-                    <div class="flex min-w-[540px] items-center justify-between gap-3">
-                      <!-- Lado Izquierdo -->
-                      <div class="flex-1 space-y-2.5">
-                        <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Llave Izquierda
-                        </p>
-                        @for (enc of br.izquierda; track enc.id) {
-                          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
-                            <button
-                              type="button"
-                              (click)="seleccionarGanadorBracket('izquierda', enc.id, enc.equipoA)"
-                              [class]="
-                                enc.ganador === enc.equipoA
-                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
-                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
-                              "
-                            >
-                              Eq. {{ enc.equipoA }}
-                            </button>
-                            <button
-                              type="button"
-                              (click)="seleccionarGanadorBracket('izquierda', enc.id, enc.equipoB)"
-                              [class]="
-                                enc.ganador === enc.equipoB
-                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
-                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
-                              "
-                            >
-                              {{ enc.equipoB === 'BYE' ? '— (Pasa directo)' : 'Eq. ' + enc.equipoB }}
-                            </button>
-                          </div>
-                        }
-                      </div>
+                    <div class="flex min-w-max items-center justify-center gap-3">
+                      <!-- Rondas Lado Izquierdo (izq -> centro) -->
+                      @for (ronda of br.rondasIzquierda; track ronda.nombre; let rIdx = $index) {
+                        <div class="w-36 shrink-0 space-y-2.5">
+                          <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ ronda.nombre }}
+                          </p>
+                          @for (enc of ronda.encuentros; track enc.id; let eIdx = $index) {
+                            <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
+                              <button
+                                type="button"
+                                (click)="seleccionarGanadorBracket('izquierda', rIdx, eIdx, enc.equipoA)"
+                                [disabled]="enc.equipoA === '?' || enc.equipoA === 'BYE'"
+                                [class]="
+                                  enc.ganador === enc.equipoA && enc.equipoA !== '?'
+                                    ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                    : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                                "
+                              >
+                                {{ enc.equipoA === '?' ? 'Por definir' : enc.equipoA === 'BYE' ? '— (BYE)' : 'Eq. ' + enc.equipoA }}
+                              </button>
+                              <button
+                                type="button"
+                                (click)="seleccionarGanadorBracket('izquierda', rIdx, eIdx, enc.equipoB)"
+                                [disabled]="enc.equipoB === '?' || enc.equipoB === 'BYE'"
+                                [class]="
+                                  enc.ganador === enc.equipoB && enc.equipoB !== '?'
+                                    ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                    : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                                "
+                              >
+                                {{ enc.equipoB === '?' ? 'Por definir' : enc.equipoB === 'BYE' ? '— (BYE)' : 'Eq. ' + enc.equipoB }}
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
 
                       <!-- FINAL Central -->
                       <div class="w-40 shrink-0 space-y-2">
                         <p class="text-center text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                          ⭐ FINAL
+                          ⭐ Final
                         </p>
                         @if (br.final; as fin) {
                           <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-1.5">
@@ -780,38 +785,42 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                         }
                       </div>
 
-                      <!-- Lado Derecho -->
-                      <div class="flex-1 space-y-2.5">
-                        <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Llave Derecha
-                        </p>
-                        @for (enc of br.derecha; track enc.id) {
-                          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
-                            <button
-                              type="button"
-                              (click)="seleccionarGanadorBracket('derecha', enc.id, enc.equipoA)"
-                              [class]="
-                                enc.ganador === enc.equipoA
-                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
-                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
-                              "
-                            >
-                              Eq. {{ enc.equipoA }}
-                            </button>
-                            <button
-                              type="button"
-                              (click)="seleccionarGanadorBracket('derecha', enc.id, enc.equipoB)"
-                              [class]="
-                                enc.ganador === enc.equipoB
-                                  ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
-                                  : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800'
-                              "
-                            >
-                              {{ enc.equipoB === 'BYE' ? '— (Pasa directo)' : 'Eq. ' + enc.equipoB }}
-                            </button>
-                          </div>
-                        }
-                      </div>
+                      <!-- Rondas Lado Derecho (centro <- der) -->
+                      @for (ronda of br.rondasDerecha.slice().reverse(); track ronda.nombre; let revIdx = $index) {
+                        <div class="w-36 shrink-0 space-y-2.5">
+                          <p class="text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ ronda.nombre }}
+                          </p>
+                          @for (enc of ronda.encuentros; track enc.id; let eIdx = $index) {
+                            <div class="rounded-xl border border-slate-800 bg-slate-950 p-2 space-y-1">
+                              <button
+                                type="button"
+                                (click)="seleccionarGanadorBracket('derecha', br.rondasDerecha.length - 1 - revIdx, eIdx, enc.equipoA)"
+                                [disabled]="enc.equipoA === '?' || enc.equipoA === 'BYE'"
+                                [class]="
+                                  enc.ganador === enc.equipoA && enc.equipoA !== '?'
+                                    ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                    : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                                "
+                              >
+                                {{ enc.equipoA === '?' ? 'Por definir' : enc.equipoA === 'BYE' ? '— (BYE)' : 'Eq. ' + enc.equipoA }}
+                              </button>
+                              <button
+                                type="button"
+                                (click)="seleccionarGanadorBracket('derecha', br.rondasDerecha.length - 1 - revIdx, eIdx, enc.equipoB)"
+                                [disabled]="enc.equipoB === '?' || enc.equipoB === 'BYE'"
+                                [class]="
+                                  enc.ganador === enc.equipoB && enc.equipoB !== '?'
+                                    ? 'w-full rounded-lg bg-emerald-500 px-2 py-1 text-left text-xs font-bold text-slate-950'
+                                    : 'w-full rounded-lg bg-slate-900 px-2 py-1 text-left text-xs text-white hover:bg-slate-800 disabled:opacity-50'
+                                "
+                              >
+                                {{ enc.equipoB === '?' ? 'Por definir' : enc.equipoB === 'BYE' ? '— (BYE)' : 'Eq. ' + enc.equipoB }}
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
                     </div>
                   </div>
                 } @else {
@@ -1559,63 +1568,142 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     void this.guardarTorneoConfig({ ...cfg, encuentros });
   }
 
+  private nombreRonda(totalEquiposEnRonda: number): string {
+    if (totalEquiposEnRonda >= 32) return '16avos de final';
+    if (totalEquiposEnRonda >= 16) return 'Octavos de final';
+    if (totalEquiposEnRonda >= 8) return 'Cuartos de final';
+    if (totalEquiposEnRonda >= 4) return 'Semifinal';
+    return 'Final';
+  }
+
   generarBracket(): void {
     const eqs = this.equiposFormados().map((e) => e.codigo);
     if (eqs.length < 2) return;
 
-    const mitad = Math.ceil(eqs.length / 2);
-    const izqEqs = eqs.slice(0, mitad);
-    const derEqs = eqs.slice(mitad);
+    let size = 2;
+    while (size < eqs.length && size < 32) {
+      size *= 2;
+    }
 
-    const crearCruces = (lista: string[], prefijo: string): Encuentro[] => {
-      const cruces: Encuentro[] = [];
-      for (let i = 0; i < lista.length; i += 2) {
-        cruces.push({
-          id: `${prefijo}-${i / 2 + 1}`,
-          equipoA: lista[i],
-          equipoB: lista[i + 1] ?? 'BYE',
-          ganador: lista[i + 1] ? null : lista[i],
+    if (size === 2) {
+      const bracket: BracketEstado = {
+        rondasIzquierda: [],
+        rondasDerecha: [],
+        final: { id: 'final', equipoA: eqs[0], equipoB: eqs[1], ganador: null },
+        campeon: null,
+      };
+      void this.guardarTorneoConfig({ ...this.torneoConfig(), bracket });
+      return;
+    }
+
+    const half = size / 2;
+    const slots: string[] = [...eqs];
+    while (slots.length < size) {
+      slots.push('BYE');
+    }
+
+    const construirLado = (ladoSlots: string[], prefijo: string): BracketRonda[] => {
+      const rondas: BracketRonda[] = [];
+      const inicial: Encuentro[] = [];
+
+      for (let i = 0; i < ladoSlots.length; i += 2) {
+        const a = ladoSlots[i];
+        const b = ladoSlots[i + 1] ?? 'BYE';
+        const ganadorAuto = a !== 'BYE' && b === 'BYE' ? a : b !== 'BYE' && a === 'BYE' ? b : null;
+        inicial.push({
+          id: `${prefijo}-r0-${i / 2}`,
+          equipoA: a,
+          equipoB: b,
+          ganador: ganadorAuto,
         });
       }
-      return cruces;
+
+      rondas.push({ nombre: this.nombreRonda(size), encuentros: inicial });
+
+      let totalEnRonda = half;
+      let rIdx = 1;
+      while (totalEnRonda > 2) {
+        const prev = rondas[rIdx - 1].encuentros;
+        const siguientes: Encuentro[] = [];
+        for (let i = 0; i < prev.length; i += 2) {
+          const a = prev[i]?.ganador ?? '?';
+          const b = prev[i + 1]?.ganador ?? '?';
+          siguientes.push({
+            id: `${prefijo}-r${rIdx}-${i / 2}`,
+            equipoA: a,
+            equipoB: b,
+            ganador: null,
+          });
+        }
+        rondas.push({ nombre: this.nombreRonda(totalEnRonda), encuentros: siguientes });
+        totalEnRonda /= 2;
+        rIdx++;
+      }
+
+      return rondas;
     };
 
-    const izquierda = crearCruces(izqEqs, 'izq');
-    const derecha = crearCruces(derEqs, 'der');
+    const rondasIzquierda = construirLado(slots.slice(0, half), 'izq');
+    const rondasDerecha = construirLado(slots.slice(half), 'der');
+
+    const ultIzq = rondasIzquierda[rondasIzquierda.length - 1]?.encuentros[0];
+    const ultDer = rondasDerecha[rondasDerecha.length - 1]?.encuentros[0];
+
     const final: Encuentro = {
       id: 'final',
-      equipoA: izquierda.length === 1 && izquierda[0].ganador ? izquierda[0].ganador : '?',
-      equipoB: derecha.length === 1 && derecha[0].ganador ? derecha[0].ganador : '?',
+      equipoA: ultIzq?.ganador ?? '?',
+      equipoB: ultDer?.ganador ?? '?',
       ganador: null,
     };
 
-    const bracket: BracketEstado = { izquierda, derecha, final, campeon: null };
+    const bracket: BracketEstado = { rondasIzquierda, rondasDerecha, final, campeon: null };
     void this.guardarTorneoConfig({ ...this.torneoConfig(), bracket });
   }
 
-  seleccionarGanadorBracket(lado: 'izquierda' | 'derecha', encId: string, ganador: string): void {
-    if (ganador === 'BYE') return;
+  seleccionarGanadorBracket(
+    lado: 'izquierda' | 'derecha',
+    rondaIdx: number,
+    encIdx: number,
+    ganador: string
+  ): void {
+    if (ganador === 'BYE' || ganador === '?') return;
     const cfg = this.torneoConfig();
     const br = cfg.bracket;
     if (!br) return;
 
-    const actualizarLado = (lista: Encuentro[]) =>
-      lista.map((e) => (e.id === encId ? { ...e, ganador } : e));
+    const clonarRondas = (rondas: BracketRonda[]) =>
+      rondas.map((r) => ({ ...r, encuentros: r.encuentros.map((e) => ({ ...e })) }));
 
-    const izquierda = lado === 'izquierda' ? actualizarLado(br.izquierda) : br.izquierda;
-    const derecha = lado === 'derecha' ? actualizarLado(br.derecha) : br.derecha;
+    const rondasIzquierda = clonarRondas(br.rondasIzquierda);
+    const rondasDerecha = clonarRondas(br.rondasDerecha);
+    const target = lado === 'izquierda' ? rondasIzquierda : rondasDerecha;
 
-    const ganadorIzq = izquierda.find((e) => e.ganador)?.ganador ?? '?';
-    const ganadorDer = derecha.find((e) => e.ganador)?.ganador ?? '?';
+    target[rondaIdx].encuentros[encIdx].ganador = ganador;
+
+    if (rondaIdx + 1 < target.length) {
+      const nextEncIdx = Math.floor(encIdx / 2);
+      const nextEnc = target[rondaIdx + 1].encuentros[nextEncIdx];
+      if (encIdx % 2 === 0) {
+        nextEnc.equipoA = ganador;
+      } else {
+        nextEnc.equipoB = ganador;
+      }
+      nextEnc.ganador = null;
+    }
+
+    const ultIzq = rondasIzquierda[rondasIzquierda.length - 1]?.encuentros[0];
+    const ultDer = rondasDerecha[rondasDerecha.length - 1]?.encuentros[0];
+
     const final: Encuentro = {
       ...(br.final ?? { id: 'final', equipoA: '?', equipoB: '?', ganador: null }),
-      equipoA: ganadorIzq,
-      equipoB: ganadorDer,
+      equipoA: ultIzq?.ganador ?? '?',
+      equipoB: ultDer?.ganador ?? '?',
+      ganador: null,
     };
 
     void this.guardarTorneoConfig({
       ...cfg,
-      bracket: { ...br, izquierda, derecha, final },
+      bracket: { rondasIzquierda, rondasDerecha, final, campeon: null },
     });
   }
 

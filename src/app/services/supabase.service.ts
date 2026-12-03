@@ -13,9 +13,14 @@ export interface Encuentro {
   ganador?: string | null;
 }
 
+export interface BracketRonda {
+  nombre: string;
+  encuentros: Encuentro[];
+}
+
 export interface BracketEstado {
-  izquierda: Encuentro[];
-  derecha: Encuentro[];
+  rondasIzquierda: BracketRonda[];
+  rondasDerecha: BracketRonda[];
   final: Encuentro | null;
   campeon?: string | null;
 }
