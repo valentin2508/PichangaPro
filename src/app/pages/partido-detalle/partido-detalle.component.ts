@@ -1656,13 +1656,49 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     const clasificadosPorGrupo = cfg.clasificadosPorGrupo ?? 1;
     const grupos = this.gruposDisponibles();
     const porGrupo: string[][] = [];
+    const nuevosDesempates: Encuentro[] = [];
 
     for (const g of grupos) {
       const delGrupo = partidosGrupo.filter((e) => e.grupo === g);
       if (delGrupo.length === 0) continue;
       const tabla = this.calcularTablaDeLista(delGrupo);
+
+      if (tabla.length > clasificadosPorGrupo) {
+        const corte = tabla[clasificadosPorGrupo - 1];
+        const siguiente = tabla[clasificadosPorGrupo];
+        if (
+          corte.pts === siguiente.pts &&
+          corte.dg === siguiente.dg &&
+          corte.gf === siguiente.gf
+        ) {
+          const empatados = tabla
+            .filter((t) => t.pts === corte.pts && t.dg === corte.dg && t.gf === corte.gf)
+            .map((t) => t.equipo);
+
+          const yaTieneDesempate = delGrupo.some((e) => e.etapa === 'Desempate');
+          if (!yaTieneDesempate && empatados.length >= 2) {
+            for (let i = 0; i < empatados.length; i++) {
+              for (let j = i + 1; j < empatados.length; j++) {
+                nuevosDesempates.push({
+                  id: `enc-desempate-${g}-${Date.now()}-${i}-${j}`,
+                  equipoA: empatados[i],
+                  equipoB: empatados[j],
+                  grupo: g,
+                  etapa: 'Desempate',
+                  ganador: null,
+                });
+              }
+            }
+          }
+        }
+      }
+
       const top = tabla.slice(0, clasificadosPorGrupo).map((t) => t.equipo);
       if (top.length > 0) porGrupo.push(top);
+    }
+
+    if (nuevosDesempates.length > 0) {
+      return [...partidosGrupo, ...nuevosDesempates];
     }
 
     const ordenados: string[] = [];
