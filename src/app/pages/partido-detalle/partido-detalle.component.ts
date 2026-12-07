@@ -105,17 +105,66 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
             </a>
           </div>
 
-  <div class="mt-3 space-y-1 text-sm text-slate-300">
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            @if (esOrganizadorAutorizado()) {
+              <span class="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                🔓 Modo Admin activo
+              </span>
+              <button
+                type="button"
+                (click)="bloquearEdicion()"
+                class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 hover:text-white"
+              >
+                🔒 Bloquear edición
+              </button>
+            } @else {
+              <span class="rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                👀 Modo Espectador (Solo lectura)
+              </span>
+              <button
+                type="button"
+                (click)="mostrarModalOrganizador.set(!mostrarModalOrganizador())"
+                class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20"
+              >
+                🔑 Editar con clave
+              </button>
+            }
+          </div>
+
+          @if (mostrarModalOrganizador() && !esOrganizadorAutorizado()) {
+            <div class="mt-3 flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5">
+              <input
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                [ngModel]="pinOrganizadorIngresado()"
+                (ngModelChange)="pinOrganizadorIngresado.set($event)"
+                placeholder="PIN de organizador"
+                class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs tracking-widest text-white focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                (click)="desbloquearOrganizador()"
+                class="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+              >
+                Desbloquear
+              </button>
+            </div>
+          }
+
+          <div class="mt-3 space-y-1 text-sm text-slate-300">
             <p>📍 {{ p.cancha }}</p>
             <div class="flex items-center justify-between gap-2">
               <p>🗓️ {{ formatearFecha(p.fecha_hora) }}</p>
-              <button
-                type="button"
-                (click)="editandoFechaPartido.set(!editandoFechaPartido())"
-                class="text-xs text-emerald-400 hover:text-emerald-300"
-              >
-                {{ editandoFechaPartido() ? 'Cerrar' : '✏️ Editar fecha' }}
-              </button>
+              @if (esOrganizadorAutorizado()) {
+                <button
+                  type="button"
+                  (click)="editandoFechaPartido.set(!editandoFechaPartido())"
+                  class="text-xs text-emerald-400 hover:text-emerald-300"
+                >
+                  {{ editandoFechaPartido() ? 'Cerrar' : '✏️ Editar fecha' }}
+                </button>
+              }
             </div>
             @if (editandoFechaPartido()) {
               <div class="mt-2 flex gap-2">
@@ -136,7 +185,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
             }
           </div>
 
-          <div class="mt-4 grid grid-cols-3 gap-2">
+          <div class="mt-4 grid gap-2" [class]="esOrganizadorAutorizado() ? 'grid-cols-3' : 'grid-cols-2'">
             <button
               type="button"
               (click)="copiarEnlace()"
@@ -151,14 +200,16 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
             >
               📲 WhatsApp
             </button>
-            <button
-              type="button"
-              (click)="guardarProgresoManual()"
-              [disabled]="guardandoProgreso()"
-              class="flex items-center justify-center gap-1 rounded-xl border border-sky-500/40 bg-sky-500/15 px-2 py-2 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-50"
-            >
-              {{ guardandoProgreso() ? '⏳...' : '💾 Guardar' }}
-            </button>
+            @if (esOrganizadorAutorizado()) {
+              <button
+                type="button"
+                (click)="guardarProgresoManual()"
+                [disabled]="guardandoProgreso()"
+                class="flex items-center justify-center gap-1 rounded-xl border border-sky-500/40 bg-sky-500/15 px-2 py-2 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/25 disabled:opacity-50"
+              >
+                {{ guardandoProgreso() ? '⏳...' : '💾 Guardar' }}
+              </button>
+            }
           </div>
           @if (torneoConfig().ultimoGuardado; as ug) {
             <p class="mt-2 text-right text-[10px] text-slate-400">
@@ -336,7 +387,8 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
         @if (pestanaActiva() === 'equipos') {
           <section class="space-y-4">
             <!-- Configuración de modalidad, duración y grupos -->
-            <div class="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
+            @if (esOrganizadorAutorizado()) {
+              <div class="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
               <div class="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
@@ -445,6 +497,27 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                       <option value="solo_puntos">Desempate ante cualquier empate en PTS</option>
                     </select>
                   </label>
+
+                  <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-2">
+                    <span class="text-slate-300">Clave de Admin:</span>
+                    <div class="flex gap-1.5">
+                      <input
+                        type="text"
+                        maxlength="12"
+                        [ngModel]="nuevaClaveAdmin()"
+                        (ngModelChange)="nuevaClaveAdmin.set($event)"
+                        placeholder="Nueva clave"
+                        class="w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        (click)="guardarClaveAdmin()"
+                        class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
                 </div>
               }
             </div>
@@ -467,6 +540,17 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                 {{ copiado() === 'equipos' ? '✅ Copiado' : '📋 WhatsApp' }}
               </button>
             </div>
+            } @else if (equiposFormados().length > 0) {
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  (click)="copiarEquiposWhatsApp()"
+                  class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-700"
+                >
+                  {{ copiado() === 'equipos' ? '✅ Copiado' : '📋 Copiar equipos' }}
+                </button>
+              </div>
+            }
 
             @if (equiposFormados().length === 0) {
               <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center text-sm text-slate-400">
@@ -498,7 +582,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                         </p>
                       </div>
 
-                      @if (torneoConfig().gruposActivos) {
+                      @if (torneoConfig().gruposActivos && esOrganizadorAutorizado()) {
                         <select
                           [ngModel]="torneoConfig().asignacionGrupos[eq.codigo] || 'A'"
                           (ngModelChange)="asignarEquipoAGrupo(eq.codigo, $event)"
@@ -529,18 +613,20 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                               </span>
                             }
                           </span>
-                          <select
-                            [ngModel]="j.equipo"
-                            (ngModelChange)="moverJugador(j, $event)"
-                            [disabled]="accionCargando()"
-                            class="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-emerald-500 focus:outline-none"
-                          >
-                            @for (dest of opcionesDestino(); track dest) {
-                              <option [value]="dest">
-                                {{ dest === 'COMODIN' ? 'Banca' : 'Eq. ' + dest }}
-                              </option>
-                            }
-                          </select>
+                          @if (esOrganizadorAutorizado()) {
+                            <select
+                              [ngModel]="j.equipo"
+                              (ngModelChange)="moverJugador(j, $event)"
+                              [disabled]="accionCargando()"
+                              class="shrink-0 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-300 focus:border-emerald-500 focus:outline-none"
+                            >
+                              @for (dest of opcionesDestino(); track dest) {
+                                <option [value]="dest">
+                                  {{ dest === 'COMODIN' ? 'Banca' : 'Eq. ' + dest }}
+                                </option>
+                              }
+                            </select>
+                          }
                         </li>
                       }
                     </ul>
@@ -586,13 +672,15 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
                 <div class="flex items-center justify-between">
                   <h3 class="text-sm font-bold text-white">📅 Fixture y Ganadores</h3>
-                  <button
-                    type="button"
-                    (click)="generarFixture()"
-                    class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700"
-                  >
-                    {{ torneoConfig().encuentros.length > 0 ? 'Regenerar fixture' : 'Generar fixture' }}
-                  </button>
+                  @if (esOrganizadorAutorizado()) {
+                    <button
+                      type="button"
+                      (click)="generarFixture()"
+                      class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-slate-700"
+                    >
+                      {{ torneoConfig().encuentros.length > 0 ? 'Regenerar fixture' : 'Generar fixture' }}
+                    </button>
+                  }
                 </div>
 
                 @if (torneoConfig().encuentros.length === 0) {
@@ -654,26 +742,33 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                         } @else {
                           <div class="mb-2 flex items-center justify-center gap-2">
                             <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoA }}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              [ngModel]="enc.golesA ?? ''"
-                              (ngModelChange)="actualizarGoles(enc.id, 'A', $event)"
-                              placeholder="0"
-                              class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
-                            />
-                            <span class="text-xs text-slate-500">-</span>
-                            <input
-                              type="number"
-                              min="0"
-                              [ngModel]="enc.golesB ?? ''"
-                              (ngModelChange)="actualizarGoles(enc.id, 'B', $event)"
-                              placeholder="0"
-                              class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
-                            />
+                            @if (esOrganizadorAutorizado()) {
+                              <input
+                                type="number"
+                                min="0"
+                                [ngModel]="enc.golesA ?? ''"
+                                (ngModelChange)="actualizarGoles(enc.id, 'A', $event)"
+                                placeholder="0"
+                                class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                              />
+                              <span class="text-xs text-slate-500">-</span>
+                              <input
+                                type="number"
+                                min="0"
+                                [ngModel]="enc.golesB ?? ''"
+                                (ngModelChange)="actualizarGoles(enc.id, 'B', $event)"
+                                placeholder="0"
+                                class="w-12 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-center text-xs font-bold text-white focus:border-emerald-500 focus:outline-none"
+                              />
+                            } @else {
+                              <span class="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+                                {{ enc.golesA ?? 0 }} - {{ enc.golesB ?? 0 }}
+                              </span>
+                            }
                             <span class="text-xs font-semibold text-slate-300">Eq. {{ enc.equipoB }}</span>
                           </div>
 
+                          @if (esOrganizadorAutorizado()) {
                           <div class="grid grid-cols-3 items-center gap-1.5">
                             <button
                               type="button"
@@ -711,6 +806,7 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                               Eq. {{ enc.equipoB }}
                             </button>
                           </div>
+                          }
                         }
                       </li>
                     }
@@ -1208,6 +1304,22 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly editandoFechaPartido = signal(false);
   readonly nuevaFechaPartido = signal('');
 
+  // Permisos de organizador / solo lectura
+  readonly usuarioId = signal<string | null>(null);
+  readonly mostrarModalOrganizador = signal(false);
+  readonly pinOrganizadorIngresado = signal('');
+  readonly nuevaClaveAdmin = signal('');
+
+  readonly esOrganizadorAutorizado = computed(() => {
+    if (this.adminVerificado()) return true;
+    const uid = this.usuarioId();
+    const p = this.partido();
+    if (!uid || !p) return false;
+    if (p.creador_id && p.creador_id === uid) return true;
+    const delegados = this.torneoConfig().delegados ?? [];
+    return delegados.includes(uid);
+  });
+
   readonly reglasDisciplina = computed(() => ({
     ...DEFAULT_REGLAS_DISCIPLINA,
     ...(this.torneoConfig().reglasDisciplina ?? {}),
@@ -1445,6 +1557,7 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    this.usuarioId.set(await this.supabase.obtenerUsuarioActualId());
     const codigo = this.route.snapshot.paramMap.get('codigo') ?? '';
     if (!codigo) {
       this.errorMsg.set('Código de partido no válido.');
@@ -1527,12 +1640,50 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     }
   }
 
+  desbloquearOrganizador(): void {
+    const p = this.partido();
+    if (!p) return;
+    const pin = this.pinOrganizadorIngresado().trim();
+    const pinOrg = this.torneoConfig().pinOrganizador;
+    if (pin && (pin === p.pin_admin || (pinOrg && pin === pinOrg))) {
+      this.adminVerificado.set(true);
+      this.pinIngresado.set(pin);
+      this.mostrarModalOrganizador.set(false);
+      this.errorMsg.set(null);
+    } else {
+      this.errorMsg.set('PIN de organizador incorrecto.');
+    }
+  }
+
+  bloquearEdicion(): void {
+    this.adminVerificado.set(false);
+    this.pinOrganizadorIngresado.set('');
+    this.pinIngresado.set('');
+    this.mostrarModalOrganizador.set(false);
+  }
+
+  guardarClaveAdmin(): void {
+    const clave = this.nuevaClaveAdmin().trim();
+    if (!clave || !this.esOrganizadorAutorizado()) return;
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), pinOrganizador: clave });
+    this.nuevaClaveAdmin.set('');
+  }
+
   private async guardarTorneoConfig(nueva: TorneoConfig): Promise<void> {
     const p = this.partido();
+    if (!this.esOrganizadorAutorizado()) {
+      this.errorMsg.set('Debes desbloquear el Modo Admin con la clave para guardar cambios.');
+      return;
+    }
     this.torneoConfig.set(nueva);
     if (!p) return;
     try {
-      await this.supabase.actualizarTorneoConfig(p.id, nueva);
+      const pin = this.pinIngresado().trim() || this.pinOrganizadorIngresado().trim();
+      if (this.adminVerificado() && pin) {
+        await this.supabase.actualizarTorneoConPin(p.id, pin, nueva);
+      } else {
+        await this.supabase.actualizarTorneoConfig(p.id, nueva);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo guardar la configuración.';
       this.errorMsg.set(msg);

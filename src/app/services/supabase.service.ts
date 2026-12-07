@@ -52,6 +52,8 @@ export interface TorneoConfig {
   reglasDisciplina?: ReglasDisciplina;
   bracket?: BracketEstado | null;
   ultimoGuardado?: string | null;
+  delegados?: string[];
+  pinOrganizador?: string | null;
 }
 
 export interface Partido {
@@ -63,6 +65,7 @@ export interface Partido {
   cupo_maximo: number;
   costo_total: number;
   pin_admin: string;
+  creador_id?: string | null;
   torneo_config?: TorneoConfig | null;
   created_at: string;
 }
@@ -228,6 +231,33 @@ export class SupabaseService {
         }
       })
     );
+  }
+
+  async obtenerUsuarioActualId(): Promise<string | null> {
+    try {
+      const { data } = await this.supabase.auth.getUser();
+      return data.user?.id ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async actualizarTorneoConPin(
+    partidoId: string,
+    pin: string,
+    config: TorneoConfig,
+    fechaHora?: string | null
+  ): Promise<void> {
+    const { error } = await this.supabase.rpc('actualizar_torneo_con_pin', {
+      p_partido_id: partidoId,
+      p_pin: pin,
+      p_torneo_config: config,
+      p_fecha_hora: fechaHora ?? null,
+    });
+
+    if (error) {
+      throw error;
+    }
   }
 
   async actualizarTorneoConfig(partidoId: string, config: TorneoConfig): Promise<void> {
