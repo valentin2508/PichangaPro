@@ -2,17 +2,27 @@ import { Injectable } from '@angular/core';
 import { createClient, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 
+export interface EventoPartido {
+  id: string;
+  jugadorNombre: string;
+  jugadorId?: string | null;
+  equipo: string;
+  tipo: 'gol' | 'amarilla' | 'roja';
+}
+
 export interface Encuentro {
   id: string;
   equipoA: string;
   equipoB: string;
   grupo?: string;
+  cancha?: string;
   ronda?: number;
   etapa?: string;
   fechaHora?: string | null;
   golesA?: number | null;
   golesB?: number | null;
   ganador?: string | null;
+  eventos?: EventoPartido[];
 }
 
 export interface BracketRonda {
@@ -39,9 +49,23 @@ export interface ReglasDisciplina {
   rojasParaSuspension: number;
 }
 
+export interface PagoEquipo {
+  montoPagado: number;
+  metodo?: string;
+  nota?: string;
+}
+
+export interface FinanzasConfig {
+  inscripcionPorEquipo: number;
+  tipoCostoCancha: 'total' | 'por_partido';
+  costoCancha: number;
+  pagosEquipos: Record<string, PagoEquipo>;
+}
+
 export interface TorneoConfig {
   modalidad: 'triangular' | 'eliminatorias' | 'puntos';
   duracionMinutos: number;
+  cantidadCanchas?: number;
   gruposActivos: boolean;
   cantidadGrupos: number;
   clasificadosPorGrupo?: 1 | 2;
@@ -54,6 +78,7 @@ export interface TorneoConfig {
   ultimoGuardado?: string | null;
   delegados?: string[];
   pinOrganizador?: string | null;
+  finanzas?: FinanzasConfig;
 }
 
 export interface Partido {

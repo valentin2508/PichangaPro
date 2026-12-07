@@ -64,7 +64,7 @@ type OrdenColumna = 'equipo' | 'torneos' | 'titulos' | 'pj' | 'pg' | 'gf' | 'dg'
         </a>
       </header>
 
-      <nav class="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+      <nav class="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
         <button
           type="button"
           (click)="pestana.set('equipos')"
@@ -87,6 +87,17 @@ type OrdenColumna = 'equipo' | 'torneos' | 'titulos' | 'pj' | 'pg' | 'gf' | 'dg'
         >
           🏃 Jugadores
         </button>
+        <button
+          type="button"
+          (click)="pestana.set('goleadores')"
+          [class]="
+            pestana() === 'goleadores'
+              ? 'rounded-lg bg-emerald-500 py-2 text-xs font-semibold text-slate-950 shadow'
+              : 'rounded-lg py-2 text-xs font-medium text-slate-400 hover:text-white'
+          "
+        >
+          ⚽ Goleadores
+        </button>
       </nav>
 
       @if (cargando()) {
@@ -98,6 +109,39 @@ type OrdenColumna = 'equipo' | 'torneos' | 'titulos' | 'pj' | 'pg' | 'gf' | 'dg'
         <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
           {{ errorMsg() }}
         </div>
+      } @else if (pestana() === 'goleadores') {
+        @if (goleadoresGlobales().length === 0) {
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center text-sm text-slate-400">
+            Aún no hay goles ni tarjetas registradas en los partidos.
+          </div>
+        } @else {
+          <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/90 p-3 shadow-lg">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 pr-2">#</th>
+                  <th class="py-2 pr-2">Jugador</th>
+                  <th class="px-1.5 py-2">Equipos</th>
+                  <th class="px-1.5 py-2 text-center">⚽</th>
+                  <th class="px-1.5 py-2 text-center">🟨</th>
+                  <th class="pl-1.5 py-2 text-center">🟥</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                @for (g of goleadoresGlobales(); track g.clave; let pos = $index) {
+                  <tr>
+                    <td class="py-2 pr-2 text-slate-400">{{ pos + 1 }}</td>
+                    <td class="py-2 pr-2 font-semibold text-white">{{ g.nombre }}</td>
+                    <td class="px-1.5 py-2 text-slate-300">{{ g.equipos.join(', ') }}</td>
+                    <td class="px-1.5 py-2 text-center font-bold text-emerald-400">{{ g.goles }}</td>
+                    <td class="px-1.5 py-2 text-center text-amber-300">{{ g.amarillas }}</td>
+                    <td class="pl-1.5 py-2 text-center text-rose-400">{{ g.rojas }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       } @else if (pestana() === 'jugadores') {
         <div class="mb-3">
           <input
@@ -278,7 +322,7 @@ export class HistorialEquiposComponent implements OnInit {
   readonly errorMsg = signal<string | null>(null);
   readonly partidos = signal<Partido[]>([]);
   readonly todosJugadores = signal<Jugador[]>([]);
-  readonly pestana = signal<'equipos' | 'jugadores'>('equipos');
+  readonly pestana = signal<'equipos' | 'jugadores' | 'goleadores'>('equipos');
   readonly busquedaJugador = signal('');
   readonly expandido = signal<string | null>(null);
   readonly expandidoJugador = signal<string | null>(null);
@@ -292,6 +336,41 @@ export class HistorialEquiposComponent implements OnInit {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
   }
+
+  readonly goleadoresGlobales = computed(() => {
+    const mapa = new Map<
+      string,
+      { clave: string; nombre: string; equipos: string[]; goles: number; amarillas: number; rojas: number }
+    >();
+
+    for (const p of this.partidos()) {
+      for (const enc of p.torneo_config?.encuentros ?? []) {
+        for (const ev of enc.eventos ?? []) {
+          const clave = this.normalizarTexto(ev.jugadorNombre);
+          if (!clave) continue;
+          if (!mapa.has(clave)) {
+            mapa.set(clave, {
+              clave,
+              nombre: ev.jugadorNombre.trim(),
+              equipos: [],
+              goles: 0,
+              amarillas: 0,
+              rojas: 0,
+            });
+          }
+          const item = mapa.get(clave)!;
+          if (!item.equipos.includes(ev.equipo)) item.equipos.push(ev.equipo);
+          if (ev.tipo === 'gol') item.goles++;
+          else if (ev.tipo === 'amarilla') item.amarillas++;
+          else if (ev.tipo === 'roja') item.rojas++;
+        }
+      }
+    }
+
+    return Array.from(mapa.values()).sort(
+      (a, b) => b.goles - a.goles || a.rojas - b.rojas || a.amarillas - b.amarillas || a.nombre.localeCompare(b.nombre)
+    );
+  });
 
   readonly jugadoresOrdenados = computed<JugadorGlobalStats[]>(() => {
     const partidosMap = new Map(this.partidos().map((p) => [p.id, p]));
