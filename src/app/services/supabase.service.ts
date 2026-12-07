@@ -165,6 +165,29 @@ export class SupabaseService {
     return data as Partido | null;
   }
 
+  async listarPartidos(): Promise<Partido[]> {
+    const { data, error } = await this.supabase
+      .from('partidos')
+      .select('*')
+      .order('fecha_hora', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+
+    return (data ?? []) as Partido[];
+  }
+
+  async listarTodosJugadores(): Promise<Jugador[]> {
+    const { data, error } = await this.supabase.from('jugadores').select('*');
+
+    if (error) {
+      throw error;
+    }
+
+    return (data ?? []) as Jugador[];
+  }
+
   async listarJugadores(partidoId: string): Promise<Jugador[]> {
     const { data, error } = await this.supabase
       .from('jugadores')

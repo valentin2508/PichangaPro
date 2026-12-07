@@ -97,12 +97,20 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               </span>
               <h1 class="mt-2 text-xl font-bold text-white">{{ p.titulo }}</h1>
             </div>
-            <a
-              routerLink="/nuevo"
-              class="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-400 hover:border-slate-600 hover:text-white"
-            >
-              + Nuevo
-            </a>
+            <div class="flex items-center gap-1.5">
+              <a
+                routerLink="/historial-equipos"
+                class="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-emerald-400 hover:border-emerald-500/40"
+              >
+                📊 Historial
+              </a>
+              <a
+                routerLink="/nuevo"
+                class="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-400 hover:border-slate-600 hover:text-white"
+              >
+                + Nuevo
+              </a>
+            </div>
           </div>
 
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -569,8 +577,12 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                   >
                     <div class="mb-2 flex items-center justify-between gap-2">
                       <div>
-                        <h3 class="font-bold text-white">
-                          Equipo {{ eq.codigo }} ({{ eq.jugadores.length }})
+                        <h3
+                          (click)="equipoSeleccionadoHistorial.set(eq.codigo)"
+                          class="cursor-pointer font-bold text-white hover:text-emerald-300"
+                          title="Ver historial del equipo"
+                        >
+                          Equipo {{ eq.codigo }} ({{ eq.jugadores.length }}) 🔍
                           @if (torneoConfig().gruposActivos && torneoConfig().asignacionGrupos[eq.codigo]; as grp) {
                             <span class="ml-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">
                               Grupo {{ grp }}
@@ -867,7 +879,13 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                               <td class="py-1.5 pr-2 text-slate-400">
                                 {{ pos === 0 && fila.pts > 0 ? '🥇' : pos + 1 }}
                               </td>
-                              <td class="py-1.5 pr-2 font-semibold text-white">Eq. {{ fila.equipo }}</td>
+                              <td
+                                (click)="equipoSeleccionadoHistorial.set(fila.equipo)"
+                                class="cursor-pointer py-1.5 pr-2 font-semibold text-white hover:text-emerald-300"
+                                title="Ver historial del equipo"
+                              >
+                                Eq. {{ fila.equipo }}
+                              </td>
                               <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pj }}</td>
                               <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pg }}</td>
                               <td class="py-1.5 px-1 text-center text-slate-300">{{ fila.pe }}</td>
@@ -1267,6 +1285,79 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
           </section>
         }
       }
+
+      <!-- Modal de Historial de Equipo en el Torneo Actual -->
+      @if (equipoSeleccionadoHistorial(); as eqSel) {
+        @if (historialEquipoSeleccionado(); as hist) {
+          <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center">
+            <div class="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl">
+              <div class="mb-3 flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-white">📋 Historial: Equipo {{ eqSel }}</h3>
+                  <p class="text-xs text-emerald-400">Instancia: {{ hist.instancia }}</p>
+                </div>
+                <button
+                  type="button"
+                  (click)="equipoSeleccionadoHistorial.set(null)"
+                  class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+                >
+                  ✕ Cerrar
+                </button>
+              </div>
+
+              <div class="mb-4 grid grid-cols-4 gap-2 text-center text-xs">
+                <div class="rounded-lg bg-slate-950 p-2">
+                  <p class="text-[10px] text-slate-400">PJ</p>
+                  <p class="font-bold text-white">{{ hist.pj }}</p>
+                </div>
+                <div class="rounded-lg bg-slate-950 p-2">
+                  <p class="text-[10px] text-slate-400">G / E / P</p>
+                  <p class="font-bold text-emerald-400">{{ hist.pg }}/{{ hist.pe }}/{{ hist.pp }}</p>
+                </div>
+                <div class="rounded-lg bg-slate-950 p-2">
+                  <p class="text-[10px] text-slate-400">GF / GC</p>
+                  <p class="font-bold text-white">{{ hist.gf }}/{{ hist.gc }}</p>
+                </div>
+                <div class="rounded-lg bg-slate-950 p-2">
+                  <p class="text-[10px] text-slate-400">DG</p>
+                  <p class="font-bold text-sky-300">{{ hist.dg }}</p>
+                </div>
+              </div>
+
+              <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Partidos jugados
+              </h4>
+              @if (hist.partidos.length === 0) {
+                <p class="py-3 text-center text-xs text-slate-500">Sin partidos registrados aún.</p>
+              } @else {
+                <ul class="space-y-2">
+                  @for (m of hist.partidos; track m.id) {
+                    <li class="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 text-xs">
+                      <div class="mb-1 flex items-center justify-between text-[10px] text-slate-400">
+                        <span>{{ m.etapa }} • ⏰ {{ m.horario }}</span>
+                        <span
+                          [class]="
+                            m.resultado === 'Ganó'
+                              ? 'font-semibold text-emerald-400'
+                              : m.resultado === 'Perdió'
+                                ? 'font-semibold text-rose-400'
+                                : 'text-amber-300'
+                          "
+                        >
+                          {{ m.resultado }}
+                        </span>
+                      </div>
+                      <p class="font-medium text-white">
+                        vs Eq. {{ m.rival }} ({{ m.marcador }})
+                      </p>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+        }
+      }
     </main>
   `,
 })
@@ -1309,6 +1400,63 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly mostrarModalOrganizador = signal(false);
   readonly pinOrganizadorIngresado = signal('');
   readonly nuevaClaveAdmin = signal('');
+  readonly equipoSeleccionadoHistorial = signal<string | null>(null);
+
+  readonly historialEquipoSeleccionado = computed(() => {
+    const eq = this.equipoSeleccionadoHistorial();
+    const p = this.partido();
+    if (!eq || !p) return null;
+
+    const encuentros = this.torneoConfig().encuentros;
+    let pj = 0, pg = 0, pe = 0, pp = 0, gf = 0, gc = 0;
+    let instancia = 'Fase de Grupos';
+    const lista: { id: string; etapa: string; horario: string; rival: string; marcador: string; resultado: string }[] = [];
+
+    encuentros.forEach((enc, idx) => {
+      if (enc.equipoA !== eq && enc.equipoB !== eq) return;
+      const esA = enc.equipoA === eq;
+      const rival = esA ? enc.equipoB : enc.equipoA;
+      if (rival === 'BYE') return;
+
+      const etapa = enc.etapa ?? (enc.grupo ? `Grupo ${enc.grupo}` : 'Partido');
+      if (enc.etapa) instancia = enc.etapa;
+
+      const gPropio = Number(esA ? (enc.golesA ?? 0) : (enc.golesB ?? 0));
+      const gRival = Number(esA ? (enc.golesB ?? 0) : (enc.golesA ?? 0));
+      let resultado = 'Pendiente';
+
+      if (enc.ganador) {
+        pj++;
+        gf += gPropio;
+        gc += gRival;
+        if (enc.ganador === 'EMPATE') {
+          pe++;
+          resultado = 'Empate';
+        } else if (enc.ganador === eq) {
+          pg++;
+          resultado = 'Ganó';
+        } else {
+          pp++;
+          resultado = 'Perdió';
+        }
+      }
+
+      lista.push({
+        id: enc.id,
+        etapa,
+        horario: enc.fechaHora ? this.formatearFecha(enc.fechaHora) : this.calcularHoraEncuentro(p.fecha_hora, idx),
+        rival,
+        marcador: `${gPropio} - ${gRival}`,
+        resultado,
+      });
+    });
+
+    if (this.campeonEliminatorias() === eq || this.torneoConfig().bracket?.campeon === eq) {
+      instancia = '🏆 Campeón';
+    }
+
+    return { pj, pg, pe, pp, gf, gc, dg: gf - gc, instancia, partidos: lista };
+  });
 
   readonly esOrganizadorAutorizado = computed(() => {
     if (this.adminVerificado()) return true;

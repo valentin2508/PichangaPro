@@ -17,6 +17,12 @@ import { PartidoReciente, SupabaseService } from '../../services/supabase.servic
         </div>
         <h1 class="text-2xl font-bold tracking-tight text-white">PichangaPro</h1>
         <p class="mt-1 text-sm text-slate-400">Arma tu pichanga en 30 segundos</p>
+        <a
+          routerLink="/historial-equipos"
+          class="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-medium text-emerald-400 hover:border-emerald-500/40"
+        >
+          📊 Historial Global de Equipos
+        </a>
       </header>
 
       <section class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl">
