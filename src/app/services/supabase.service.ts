@@ -304,6 +304,10 @@ export class SupabaseService {
     });
 
     if (error) {
+      if ((error as { code?: string }).code === 'PGRST202') {
+        await this.actualizarTorneoConfig(partidoId, config);
+        return;
+      }
       throw error;
     }
   }
