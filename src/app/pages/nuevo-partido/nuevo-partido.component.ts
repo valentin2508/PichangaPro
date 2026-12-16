@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { PartidoReciente, SupabaseService } from '../../services/supabase.service';
+import { Partido, PartidoReciente, SupabaseService } from '../../services/supabase.service';
 
 @Component({
   selector: 'app-nuevo-partido',
@@ -159,6 +159,32 @@ import { PartidoReciente, SupabaseService } from '../../services/supabase.servic
         </form>
       </section>
 
+      @if (partidosDisponibles().length > 0) {
+        <section class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            ⚽ Partidos disponibles
+          </h3>
+          <div class="space-y-2">
+            @for (item of partidosDisponibles(); track item.id) {
+              <a
+                [routerLink]="['/p', item.codigo]"
+                class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 transition hover:border-emerald-500/40 hover:bg-slate-900"
+              >
+                <div class="min-w-0 pr-3">
+                  <p class="truncate text-sm font-medium text-white">{{ item.titulo }}</p>
+                  <p class="truncate text-xs text-slate-400">{{ item.cancha }}</p>
+                </div>
+                <span
+                  class="shrink-0 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold tracking-wider text-emerald-400"
+                >
+                  {{ item.codigo }}
+                </span>
+              </a>
+            }
+          </div>
+        </section>
+      }
+
       @if (ultimosPartidos().length > 0) {
         <section class="mt-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -187,7 +213,7 @@ import { PartidoReciente, SupabaseService } from '../../services/supabase.servic
     </main>
   `,
 })
-export class NuevoPartidoComponent {
+export class NuevoPartidoComponent implements OnInit {
   private readonly supabase = inject(SupabaseService);
   private readonly router = inject(Router);
 
@@ -203,6 +229,16 @@ export class NuevoPartidoComponent {
   readonly ultimosPartidos = signal<PartidoReciente[]>(
     this.supabase.obtenerPartidosRecientes()
   );
+  readonly partidosDisponibles = signal<Partido[]>([]);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const todos = await this.supabase.listarPartidos();
+      this.partidosDisponibles.set(todos.slice(0, 10));
+    } catch {
+      // Silencioso si no hay conexión
+    }
+  }
 
   async crearPartido(): Promise<void> {
     this.errorMsg.set(null);

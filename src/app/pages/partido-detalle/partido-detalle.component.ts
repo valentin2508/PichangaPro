@@ -3299,6 +3299,15 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       this.jugadores.update((prev) =>
         prev.map((j) => (idSet.has(j.id) ? { ...j, pagado: nuevoEstado } : j))
       );
+
+      const equipoCodigo = lista[0]?.equipo;
+      const fin = this.finanzasConfig();
+      if (equipoCodigo && equipoCodigo !== 'COMODIN' && fin.inscripcionPorEquipo > 0) {
+        this.registrarPagoEquipo(
+          equipoCodigo,
+          nuevoEstado ? fin.inscripcionPorEquipo : 0
+        );
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo actualizar el pago del equipo.';
       this.errorMsg.set(msg);
@@ -4037,8 +4046,14 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
 
   estadoPagoEquipo(equipo: string): 'Pagado' | 'Parcial' | 'Pendiente' {
     const fin = this.finanzasConfig();
+    if (fin.inscripcionPorEquipo <= 0) {
+      const miembros = this.jugadoresDeEquipo(equipo);
+      if (miembros.length > 0 && miembros.every((j) => j.pagado)) return 'Pagado';
+      if (miembros.some((j) => j.pagado)) return 'Parcial';
+      return 'Pendiente';
+    }
     const pagado = Number(fin.pagosEquipos[equipo]?.montoPagado ?? 0);
-    if (fin.inscripcionPorEquipo <= 0 || pagado >= fin.inscripcionPorEquipo) return 'Pagado';
+    if (pagado >= fin.inscripcionPorEquipo) return 'Pagado';
     if (pagado > 0) return 'Parcial';
     return 'Pendiente';
   }
