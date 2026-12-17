@@ -3509,6 +3509,18 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       this.jugadores.update((prev) =>
         prev.map((j) => (j.id === actualizado.id ? actualizado : j))
       );
+
+      const eq = actualizado.equipo;
+      const fin = this.finanzasConfig();
+      if (eq && eq !== 'COMODIN' && fin.inscripcionPorEquipo > 0) {
+        const miembros = this.jugadores().filter((j) => j.equipo === eq);
+        const pagados = miembros.filter((j) => j.pagado).length;
+        const monto =
+          miembros.length > 0
+            ? Math.round((pagados / miembros.length) * fin.inscripcionPorEquipo * 100) / 100
+            : 0;
+        this.registrarPagoEquipo(eq, monto);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo actualizar el pago.';
       this.errorMsg.set(msg);
