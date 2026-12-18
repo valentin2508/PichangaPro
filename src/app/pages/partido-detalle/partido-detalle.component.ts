@@ -579,6 +579,20 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                     </select>
                   </label>
 
+                  @if (esPro()) {
+                    <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-2">
+                      <span class="text-amber-300">⭐ Marca PNG:</span>
+                      <input
+                        type="text"
+                        maxlength="32"
+                        [ngModel]="torneoConfig().marcaPropia ?? ''"
+                        (ngModelChange)="actualizarMarcaPropia($event)"
+                        placeholder="Ej. Liga El Golazo"
+                        class="w-44 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+                  }
+
                   <div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-2">
                     <span class="text-slate-300">Clave de Admin:</span>
                     <div class="flex gap-1.5">
@@ -1728,7 +1742,18 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
 
               <!-- Pagos por equipo -->
               <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
-                <h3 class="text-sm font-bold text-white">💳 Pagos por Equipo</h3>
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-white">💳 Pagos por Equipo</h3>
+                  @if (esPro() && equiposFormados().length > 0) {
+                    <button
+                      type="button"
+                      (click)="exportarPagosCsv()"
+                      class="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/30"
+                    >
+                      📥 Exportar CSV
+                    </button>
+                  }
+                </div>
                 @if (equiposFormados().length === 0) {
                   <p class="text-xs text-slate-400">Arma los equipos primero para gestionar sus inscripciones.</p>
                 } @else {
@@ -3978,7 +4003,11 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     ctx.fillStyle = '#64748b';
     ctx.font = '22px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Generado con PichangaPro', 540, 1295);
+    const pie =
+      this.esPro() && this.torneoConfig().marcaPropia?.trim()
+        ? this.torneoConfig().marcaPropia!.trim()
+        : 'Generado con PichangaPro';
+    ctx.fillText(pie, 540, 1295);
     ctx.textAlign = 'left';
 
     this.imagenPreviewUrl.set(canvas.toDataURL('image/png'));
@@ -4157,5 +4186,32 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     if (pagado >= fin.inscripcionPorEquipo) return 'Pagado';
     if (pagado > 0) return 'Parcial';
     return 'Pendiente';
+  }
+
+  actualizarMarcaPropia(marca: string): void {
+    if (!this.esOrganizadorAutorizado() || !this.esPro()) return;
+    void this.guardarTorneoConfig({ ...this.torneoConfig(), marcaPropia: marca });
+  }
+
+  exportarPagosCsv(): void {
+    if (!this.esPro()) return;
+    const fin = this.finanzasConfig();
+    const filas = [
+      ['Equipo', 'Cuota (S/)', 'Pagado (S/)', 'Saldo (S/)', 'Estado', 'Metodo'].join(','),
+      ...this.equiposFormados().map((eq) => {
+        const pagado = Number(fin.pagosEquipos[eq.codigo]?.montoPagado ?? 0);
+        const saldo = this.saldoPendienteEquipo(eq.codigo);
+        const estado = this.estadoPagoEquipo(eq.codigo);
+        const metodo = fin.pagosEquipos[eq.codigo]?.metodo ?? 'Yape';
+        return [`Equipo ${eq.codigo}`, fin.inscripcionPorEquipo, pagado, saldo, estado, metodo].join(',');
+      }),
+    ];
+    const blob = new Blob([filas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pagos-${this.partido()?.codigo ?? 'torneo'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }

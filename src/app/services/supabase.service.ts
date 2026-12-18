@@ -78,6 +78,7 @@ export interface TorneoConfig {
   ultimoGuardado?: string | null;
   delegados?: string[];
   pinOrganizador?: string | null;
+  marcaPropia?: string | null;
   finanzas?: FinanzasConfig;
 }
 
