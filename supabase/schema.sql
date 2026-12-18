@@ -13,6 +13,7 @@ create table if not exists public.partidos (
   costo_total numeric(10, 2) not null default 0 check (costo_total >= 0),
   pin_admin text not null,
   creador_id uuid default auth.uid(),
+  es_pro boolean not null default false,
   torneo_config jsonb,
   created_at timestamptz not null default now()
 );
@@ -101,6 +102,60 @@ begin
      set torneo_config = p_torneo_config,
          fecha_hora = coalesce(p_fecha_hora, fecha_hora)
    where id = p_partido_id;
+end;
+$$;
+
+-- Tabla de códigos Pro para monetización (por torneo o mensual)
+create table if not exists public.codigos_pro (
+  id uuid primary key default gen_random_uuid(),
+  codigo text not null unique,
+  tipo text not null default 'torneo' check (tipo in ('torneo', 'mensual')),
+  activo boolean not null default true,
+  usado_en_partido_id uuid references public.partidos (id) on delete set null,
+  expira_en timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table public.codigos_pro enable row level security;
+
+create or replace function public.activar_codigo_pro(
+  p_partido_id uuid,
+  p_codigo text
+)
+returns void
+language plpgsql
+security definer
+as $$
+declare
+  v_reg public.codigos_pro%rowtype;
+begin
+  select *
+    into v_reg
+    from public.codigos_pro
+   where upper(codigo) = upper(trim(p_codigo))
+     and activo = true;
+
+  if v_reg.id is null then
+    raise exception 'Código Pro no válido o inactivo';
+  end if;
+
+  if v_reg.expira_en is not null and v_reg.expira_en < now() then
+    raise exception 'Este Código Pro ha expirado';
+  end if;
+
+  if v_reg.tipo = 'torneo' and v_reg.usado_en_partido_id is not null and v_reg.usado_en_partido_id <> p_partido_id then
+    raise exception 'Este Código Pro ya fue usado en otro torneo';
+  end if;
+
+  update public.partidos
+     set es_pro = true
+   where id = p_partido_id;
+
+  if v_reg.tipo = 'torneo' then
+    update public.codigos_pro
+       set usado_en_partido_id = p_partido_id
+     where id = v_reg.id;
+  end if;
 end;
 $$;
 

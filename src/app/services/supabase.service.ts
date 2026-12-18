@@ -91,6 +91,7 @@ export interface Partido {
   costo_total: number;
   pin_admin: string;
   creador_id?: string | null;
+  es_pro?: boolean;
   torneo_config?: TorneoConfig | null;
   created_at: string;
 }
@@ -340,6 +341,17 @@ export class SupabaseService {
       .from('jugadores')
       .update({ pagado })
       .in('id', jugadorIds);
+
+    if (error) {
+      throw error;
+    }
+  }
+
+  async activarCodigoPro(partidoId: string, codigo: string): Promise<void> {
+    const { error } = await this.supabase.rpc('activar_codigo_pro', {
+      p_partido_id: partidoId,
+      p_codigo: codigo.trim().toUpperCase(),
+    });
 
     if (error) {
       throw error;

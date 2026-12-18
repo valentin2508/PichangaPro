@@ -130,6 +130,19 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               <span class="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
                 🔓 Modo Admin activo
               </span>
+              @if (esPro()) {
+                <span class="rounded-lg bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-400/40">
+                  ⭐ Plan Pro
+                </span>
+              } @else {
+                <button
+                  type="button"
+                  (click)="mostrarModalPro.set(true)"
+                  class="rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25"
+                >
+                  ⭐ Activar Pro
+                </button>
+              }
               <button
                 type="button"
                 (click)="bloquearEdicion()"
@@ -1855,6 +1868,55 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
           </div>
         }
       }
+      <!-- Modal Activar Plan Pro -->
+      @if (mostrarModalPro()) {
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-4 sm:items-center">
+          <div class="w-full max-w-md rounded-2xl border border-amber-500/30 bg-slate-900 p-5 shadow-2xl">
+            <div class="mb-3 flex items-center justify-between">
+              <h3 class="text-base font-bold text-amber-300">⭐ Activar PichangaPro Pro</h3>
+              <button
+                type="button"
+                (click)="mostrarModalPro.set(false)"
+                class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <ul class="mb-4 space-y-1.5 text-xs text-slate-300">
+              <li>✅ Múltiples canchas en paralelo (2, 3 o 4 canchas)</li>
+              <li>✅ Bracket completo y fase de grupos avanzada</li>
+              <li>✅ Control financiero de cuotas, abonos y balance neto</li>
+              <li>✅ Tarjetas PNG para WhatsApp personalizadas</li>
+            </ul>
+
+            @if (errorPro()) {
+              <div class="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {{ errorPro() }}
+              </div>
+            }
+
+            <div class="flex gap-2">
+              <input
+                type="text"
+                [ngModel]="codigoProInput()"
+                (ngModelChange)="codigoProInput.set($event)"
+                placeholder="Ingresa tu Código Pro"
+                class="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs uppercase tracking-wider text-white focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                (click)="activarPro()"
+                [disabled]="activandoPro() || !codigoProInput().trim()"
+                class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+              >
+                {{ activandoPro() ? 'Validando...' : 'Activar' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- Modal Generador de Tarjeta PNG para WhatsApp -->
       @if (mostrarModalImagen()) {
         <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-4 sm:items-center">
@@ -1970,6 +2032,13 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
   readonly guardandoProgreso = signal(false);
   readonly editandoFechaPartido = signal(false);
   readonly nuevaFechaPartido = signal('');
+
+  // Plan Pro
+  readonly esPro = computed(() => !!this.partido()?.es_pro);
+  readonly mostrarModalPro = signal(false);
+  readonly codigoProInput = signal('');
+  readonly activandoPro = signal(false);
+  readonly errorPro = signal<string | null>(null);
 
   // Permisos de organizador / solo lectura
   readonly usuarioId = signal<string | null>(null);
@@ -2479,6 +2548,26 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
       }
     } catch {
       // Silencioso en refresco realtime
+    }
+  }
+
+  async activarPro(): Promise<void> {
+    const p = this.partido();
+    const codigo = this.codigoProInput().trim();
+    if (!p || !codigo) return;
+
+    this.activandoPro.set(true);
+    this.errorPro.set(null);
+    try {
+      await this.supabase.activarCodigoPro(p.id, codigo);
+      this.partido.set({ ...p, es_pro: true });
+      this.mostrarModalPro.set(false);
+      this.codigoProInput.set('');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo activar el Código Pro.';
+      this.errorPro.set(msg);
+    } finally {
+      this.activandoPro.set(false);
     }
   }
 
