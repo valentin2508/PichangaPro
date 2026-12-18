@@ -3,6 +3,7 @@ import { HistorialEquiposComponent } from './pages/historial-equipos/historial-e
 import { NuevoPartidoComponent } from './pages/nuevo-partido/nuevo-partido.component';
 import { PartidoDetalleComponent } from './pages/partido-detalle/partido-detalle.component';
 import { PrivacidadComponent } from './pages/privacidad/privacidad.component';
+import { TvMarcadorComponent } from './pages/tv-marcador/tv-marcador.component';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'nuevo', pathMatch: 'full' },
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: 'historial', component: HistorialEquiposComponent },
   { path: 'historial-equipos', redirectTo: 'historial', pathMatch: 'full' },
   { path: 'privacidad', component: PrivacidadComponent },
+  { path: 'tv/:codigo', component: TvMarcadorComponent },
   { path: 'p/:codigo', component: PartidoDetalleComponent },
 ];

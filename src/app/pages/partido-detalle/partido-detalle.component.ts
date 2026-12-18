@@ -134,6 +134,12 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
                 <span class="rounded-lg bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-400/40">
                   ⭐ Plan Pro
                 </span>
+                <a
+                  [routerLink]="['/tv', p.codigo]"
+                  class="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                >
+                  📺 Modo TV
+                </a>
               } @else {
                 <button
                   type="button"
