@@ -1918,8 +1918,21 @@ const DEFAULT_TORNEO_CONFIG: TorneoConfig = {
               <li>✅ Múltiples canchas en paralelo (2, 3 o 4 canchas)</li>
               <li>✅ Bracket completo y fase de grupos avanzada</li>
               <li>✅ Control financiero de cuotas, abonos y balance neto</li>
-              <li>✅ Tarjetas PNG para WhatsApp personalizadas</li>
+              <li>✅ Tarjetas PNG personalizadas, CSV y Modo TV</li>
             </ul>
+
+            <div class="mb-4 space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs">
+              <p class="font-semibold text-emerald-300">¿No tienes código? Solicítalo aquí:</p>
+              <p class="text-slate-300">📱 Yape / Plin / WhatsApp: <strong>926 424 814</strong></p>
+              <p class="text-slate-400">✉️ {{ 'josevalentin250890@gmail.com' }}</p>
+              <button
+                type="button"
+                (click)="solicitarCodigoProWhatsApp()"
+                class="mt-1 w-full rounded-xl bg-emerald-500 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+              >
+                📲 Solicitar Código Pro por WhatsApp
+              </button>
+            </div>
 
             @if (errorPro()) {
               <div class="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
@@ -2580,6 +2593,12 @@ export class PartidoDetalleComponent implements OnInit, OnDestroy {
     } catch {
       // Silencioso en refresco realtime
     }
+  }
+
+  solicitarCodigoProWhatsApp(): void {
+    const p = this.partido();
+    const msg = `Hola, quiero activar el Plan Pro en PichangaPro para mi torneo "${p?.titulo ?? ''}" (Código: ${p?.codigo ?? ''}).`;
+    window.open(`https://wa.me/51926424814?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
   async activarPro(): Promise<void> {
